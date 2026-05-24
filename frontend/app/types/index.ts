@@ -139,3 +139,31 @@ export interface WarehouseSegmentationResult {
   cluster_characteristics?: Record<string, number>;
   evaluation_metrics?: Record<string, number>;
 }
+
+export interface JoinedInventoryItem {
+  sku_id: string;
+  sku_name: string;
+  category: string;
+  abc_class: string;
+  warehouse_id: string;
+  location_name: string;
+  supplier_id: string;
+  supplier_name: string;
+  quantity_on_hand: number;
+  quantity_reserved: number;
+  quantity_committed: number;
+  damaged_qty: number;
+  returns_qty: number;
+  received_date: string;
+  expiry_date: string;
+  stock_age_days: number;
+  total_inventory_value_usd: number;
+  inventory_status: string;
+  audit_variance_pct: number;
+  reorder_point: number;
+  safety_stock: number;
+  avg_daily_sales: number;
+  lead_time_days: number;
+  demand_forecast_accuracy_pct: number;
+}
+
