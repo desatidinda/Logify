@@ -1,0 +1,25 @@
+{
+  "best_params": {
+    "model__learning_rate": 0.1,
+    "model__max_depth": 4,
+    "model__n_estimators": 300
+  },
+  "best_cv_r2": 0.9590409856462532,
+  "test_r2": 0.9671779805783016,
+  "test_mae": 2.2865729086875914,
+  "test_rmse": 3.7914650583195915,
+  "categorical_features": [
+    "Category",
+    "Warehouse_ID",
+    "ABC_Class"
+  ],
+  "numeric_features": [
+    "Quantity_On_Hand",
+    "Safety_Stock",
+    "Reorder_Point",
+    "Lead_Time_Days",
+    "Supplier_OnTime_Pct",
+    "Total_Inventory_Value_USD"
+  ],
+  "target": "Avg_Daily_Sales"
+}
