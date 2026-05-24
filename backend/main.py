@@ -89,7 +89,7 @@ async def root() -> Dict[str, Any]:
             "generative_insights_with_fpgrowth": {
                 "insights": "GET /api/insight",
                 "market_basket": "GET /api/insight/market-basket",
-                "regenerate": "POST /api/insight/regenerate",
+                "refresh": "POST /api/insight/regenerate",
                 "status": "GET /api/insight/status"
             }
         },

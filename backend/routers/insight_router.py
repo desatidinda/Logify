@@ -17,21 +17,27 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/insight",
-    tags=["Generative Insights"]
+    tags=["MBA Insights"]
 )
 
 
-@router.get("", response_model=GeminiInsightResponse)
+@router.get(
+    "",
+    response_model=GeminiInsightResponse,
+    summary="Get MBA Insights",
+    description="Return read-only generative insights summarized from precomputed MBA CSV rules."
+)
 async def get_insights() -> Dict[str, Any]:
     """
-    Get generative insights dari Google Gemini API + FP-Growth Market Basket Analysis
+    Get generative insights from read-only MBA rules + Gemini summary
 
     Mengintegrasikan output dari:
-    - FP-Growth association rules (dari synthetic_transactions.csv)
-    - Market basket patterns
+    - FP-Growth association rules (dari precomputed MBA CSV)
+    - Market basket patterns dari model file
     - Gemini generative analysis
 
-    Returns narrative recommendations dalam bahasa Indonesia
+    Returns narrative recommendations dalam bahasa Indonesia.
+    Tidak menerima input user; hanya menampilkan hasil model yang sudah ada.
     """
     try:
         logger.info("📝 Generating insights dengan FP-Growth + Gemini...")
@@ -40,18 +46,18 @@ async def get_insights() -> Dict[str, Any]:
         gemini_service = get_gemini_service()
         fpgrowth_service = get_fpgrowth_service()
 
-        # Mine real association rules dari CSV
+        # Load real association rules from precomputed MBA CSV exports
         rules_result = await fpgrowth_service.mine_association_rules(
             min_support=0.02,
             min_confidence=0.3,
             use_cache=True
         )
 
-        # Convert rules untuk Gemini
-        apriori_rules = []
+        # Convert rules for Gemini prompt
+        mba_rules = []
         if rules_result.get('status') == 'success':
             for rule in rules_result.get('rules', [])[:10]:  # Top 10 rules
-                apriori_rules.append({
+                mba_rules.append({
                     'antecedent': rule['antecedent'],
                     'consequent': rule['consequent'],
                     'lift': rule['lift'],
@@ -72,7 +78,7 @@ async def get_insights() -> Dict[str, Any]:
                 {'region': 'South', 'cluster': 'Price-Sensitive'},
                 {'region': 'West', 'cluster': 'Low-Engagement'}
             ],
-            'apriori_rules': apriori_rules,
+            'apriori_rules': mba_rules,
             'fpgrowth_metrics': rules_result.get('metrics', {})
         }
 
@@ -87,22 +93,26 @@ async def get_insights() -> Dict[str, Any]:
             urgent_alerts=result['urgent_alerts']
         )
 
-    except Exception as e:
-        logger.error(f"❌ Error generating insights: {str(e)}")
+    except (ValueError, TypeError, KeyError, RuntimeError, AttributeError) as e:
+        logger.error("❌ Error generating insights: %s", e)
         raise HTTPException(
             status_code=500,
             detail=f"Error generating insights: {str(e)}"
-        )
+        ) from e
 
 
-@router.post("/regenerate")
+@router.post(
+    "/regenerate",
+    summary="Refresh MBA Insights",
+    description="Reload the precomputed MBA CSV rules and regenerate the summarized insight payload."
+)
 async def regenerate_insights() -> Dict[str, Any]:
     """
-    Force regenerate insights dengan fresh FP-Growth mining (bypass cache)
+    Force regenerate insights by reloading precomputed MBA CSV data (bypass cache)
 
     Berguna untuk:
-    - Mine FP-Growth rules terbaru dari CSV
-    - Update insights dengan market basket analysis terkini
+    - Reload MBA rules terbaru dari CSV export
+    - Update insights with the latest stored market basket analysis
     - Refresh recommendations
     """
     try:
@@ -112,21 +122,21 @@ async def regenerate_insights() -> Dict[str, Any]:
         gemini_service = get_gemini_service()
         fpgrowth_service = get_fpgrowth_service()
 
-        # Clear FP-Growth cache untuk fresh mining
+        # Clear cache and reload CSV-backed MBA rules
         fpgrowth_service.clear_cache()
 
-        # Mine rules tanpa cache
+        # Load rules without cache
         rules_result = await fpgrowth_service.mine_association_rules(
             min_support=0.02,
             min_confidence=0.3,
             use_cache=False
         )
 
-        # Convert rules untuk Gemini
-        apriori_rules = []
+        # Convert rules for Gemini prompt
+        mba_rules = []
         if rules_result.get('status') == 'success':
             for rule in rules_result.get('rules', [])[:10]:
-                apriori_rules.append({
+                mba_rules.append({
                     'antecedent': rule['antecedent'],
                     'consequent': rule['consequent'],
                     'lift': rule['lift'],
@@ -143,7 +153,7 @@ async def regenerate_insights() -> Dict[str, Any]:
                 {'region': 'Central', 'cluster': 'High-Value'},
                 {'region': 'East', 'cluster': 'High-Demand'}
             ],
-            'apriori_rules': apriori_rules,
+            'apriori_rules': mba_rules,
             'fpgrowth_metrics': rules_result.get('metrics', {})
         }
 
@@ -154,31 +164,35 @@ async def regenerate_insights() -> Dict[str, Any]:
 
         return {
             'status': 'success',
-            'message': 'Insights regenerated dengan FP-Growth mining',
+            'message': 'Insights regenerated from precomputed MBA CSV rules',
             'executive_summary': result['executive_summary'],
             'distribution_recommendations': result['distribution_recommendations'],
             'urgent_alerts': result['urgent_alerts'],
-            'fpgrowth_rules_mined': len(apriori_rules),
+            'fpgrowth_rules_mined': len(mba_rules),
             'timestamp': datetime.now().isoformat()
         }
 
-    except Exception as e:
-        logger.error(f"❌ Error: {str(e)}")
+    except (ValueError, TypeError, KeyError, RuntimeError, AttributeError) as e:
+        logger.error("❌ Error regenerating insights: %s", e)
         raise HTTPException(
             status_code=500,
             detail=f"Error regenerating insights: {str(e)}"
-        )
+        ) from e
 
 
-@router.get("/market-basket")
+@router.get(
+    "/market-basket",
+    summary="Get Market Basket Rules",
+    description="Return the stored MBA association rules from the CSV model exports without taking user input."
+)
 async def get_market_basket_rules() -> Dict[str, Any]:
     """
     Get raw FP-Growth market basket analysis results (read-only)
     
-    Displays association rules mined dari synthetic_transactions.csv
-    tanpa Gemini processing - hanya untuk viewing patterns
+    Displays association rules loaded from the MBA CSV exports.
+    No user input needed; this is read-only output.
     
-    No parameters needed - data dibaca langsung dari CSV file
+    No parameters needed - data is read directly from the model CSV files.
     """
     try:
         logger.info("📊 Retrieving FP-Growth market basket analysis...")
@@ -195,28 +209,32 @@ async def get_market_basket_rules() -> Dict[str, Any]:
         if rules_result.get('status') != 'success':
             raise HTTPException(status_code=500, detail="Failed to mine rules")
         
-        logger.info(f"✅ Retrieved {rules_result.get('n_rules', 0)} market basket rules")
+        logger.info("✅ Retrieved %s market basket rules", rules_result.get('n_rules', 0))
         
         return {
             'status': 'success',
-            'data_source': 'synthetic_transactions.csv',
+            'data_source': 'mba_category_rules.csv + mba_sku_rules.csv',
             'total_rules': rules_result.get('n_rules', 0),
             'rules': rules_result.get('rules', []),
             'metrics': rules_result.get('metrics', {}),
             'timestamp': datetime.now().isoformat()
         }
     
-    except Exception as e:
-        logger.error(f"❌ Error retrieving market basket: {str(e)}")
+    except (ValueError, TypeError, KeyError, RuntimeError, AttributeError) as e:
+        logger.error("❌ Error retrieving market basket: %s", e)
         raise HTTPException(
             status_code=500,
             detail=f"Error retrieving market basket: {str(e)}"
-        )
+        ) from e
 
 
-@router.get("/status")
+@router.get(
+    "/status",
+    summary="Get MBA Status",
+    description="Return service metadata for the MBA and Gemini integration."
+)
 async def get_insight_status() -> Dict[str, Any]:
-    """Get Gemini & FP-Growth service status & metadata"""
+    """Get Gemini & MBA service status & metadata"""
     try:
         gemini_service = get_gemini_service()
         fpgrowth_service = get_fpgrowth_service()
@@ -230,15 +248,19 @@ async def get_insight_status() -> Dict[str, Any]:
             'timestamp': datetime.now().isoformat()
         }
 
-    except Exception as e:
-        logger.error(f"❌ Error: {str(e)}")
+    except (ValueError, TypeError, KeyError, RuntimeError, AttributeError) as e:
+        logger.error("❌ Error getting status: %s", e)
         raise HTTPException(
             status_code=500,
             detail=f"Error getting status: {str(e)}"
-        )
+        ) from e
 
 
-@router.post("/cache/clear")
+@router.post(
+    "/cache/clear",
+    summary="Clear MBA Cache",
+    description="Clear the cached insight payload and force the next request to reload the CSV-backed MBA data."
+)
 async def clear_insight_cache() -> Dict[str, Any]:
     """Clear cached insights"""
     try:
@@ -255,9 +277,9 @@ async def clear_insight_cache() -> Dict[str, Any]:
             'timestamp': datetime.now().isoformat()
         }
 
-    except Exception as e:
-        logger.error(f"❌ Error: {str(e)}")
+    except (ValueError, TypeError, KeyError, RuntimeError, AttributeError) as e:
+        logger.error("❌ Error clearing cache: %s", e)
         raise HTTPException(
             status_code=500,
             detail=f"Error clearing cache: {str(e)}"
-        )
+        ) from e
