@@ -93,7 +93,10 @@ class StockStrategyService:
             urgency = "NORMAL"
         
         # 6. Calculate projected stock timeline
-        days_until_reorder_point = (current_stock - minimum_stock_level) / avg_daily_sales if avg_daily_sales > 0 else float('inf')
+        if avg_daily_sales > 0:
+            days_until_reorder_point = (current_stock - minimum_stock_level) / avg_daily_sales
+        else:
+            days_until_reorder_point = 0  # Cannot calculate if no sales
         
         # Build response
         return {
