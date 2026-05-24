@@ -1,0 +1,49 @@
+{
+  "model_type": "KMeans Warehouse Segmentation",
+  "n_clusters": 2,
+  "features": [
+    "Avg_Daily_Sales",
+    "Days_of_Inventory",
+    "Lead_Time_Days",
+    "Supplier_OnTime_Pct",
+    "Total_Inventory_Value_USD"
+  ],
+  "n_features": 5,
+  "n_warehouses": 5,
+  "evaluation_metrics": {
+    "silhouette_score": 0.15319693416490673,
+    "davies_bouldin_index": 1.1749680160273626,
+    "calinski_harabasz": 1.9011019167666936
+  },
+  "pca_variance_explained": {
+    "component_1": 0.398604666264186,
+    "component_2": 0.3362815428392834,
+    "total": 0.7348862091034694
+  },
+  "cluster_sizes": {
+    "0": 3,
+    "1": 2
+  },
+  "cluster_characteristics": {
+    "Avg_Daily_Sales": {
+      "0": 26.163230639730642,
+      "1": 27.352437073737654
+    },
+    "Days_of_Inventory": {
+      "0": 9.92696127946128,
+      "1": 10.11082683426614
+    },
+    "Lead_Time_Days": {
+      "0": 4.0055555555555555,
+      "1": 4.058002263204576
+    },
+    "Supplier_OnTime_Pct": {
+      "0": 84.85410942760943,
+      "1": 84.36237743523871
+    },
+    "Total_Inventory_Value_USD": {
+      "0": 272904.88666666666,
+      "1": 220408.03499999997
+    }
+  }
+}
