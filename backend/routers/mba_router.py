@@ -9,7 +9,7 @@ from typing import Dict, Any, List, Optional
 from datetime import datetime
 import logging
 
-from services.apriori_service import get_apriori_service
+from backend.services.mba_service import get_apriori_service
 from schemas import AprioriRule, AprioriResponse
 
 logger = logging.getLogger(__name__)

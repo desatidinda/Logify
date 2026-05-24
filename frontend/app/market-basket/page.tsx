@@ -4,20 +4,20 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
+  
   Download,
   Layers,
-  Play,
+  
   RefreshCw,
   Sparkles,
   TrendingUp,
   Shield,
-  Package,
+  
   ArrowRightLeft,
   Cpu,
 } from 'lucide-react';
-import { insightApi } from '../services/api';
+import { insightApi, marketBasketApi } from '../services/api';
+import type { MarketBasketRule } from '../types';
 
 type GeminiMarketBasketResponse = Awaited<ReturnType<typeof insightApi.getGeminiMarketBasket>>;
 type PriorityTone = 'high' | 'medium' | 'low';
@@ -82,6 +82,17 @@ export default function MarketBasket() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const itemsPerPage = 5;
+  const [rules, setRules] = useState<MarketBasketRule[]>([]);
+
+  const fetchFPGrowthRules = async () => {
+    try {
+      const r = await marketBasketApi.getRules('Central', 0.02, 0.25);
+      setRules(r || []);
+    } catch (err) {
+      console.error('Failed to fetch FP-Growth rules', err);
+      setRules([]);
+    }
+  };
 
   const fetchGeminiBasket = async () => {
     setLoading(true);
@@ -100,7 +111,10 @@ export default function MarketBasket() {
   };
 
   useEffect(() => {
-    void fetchGeminiBasket();
+    (async () => {
+      await fetchGeminiBasket();
+      await fetchFPGrowthRules();
+    })();
   }, []);
 
   const availableRegions = useMemo(() => {
@@ -407,6 +421,26 @@ export default function MarketBasket() {
 
       {/* ── Recommendations Detail Table ── */}
       <section className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-xl">
+        {/* Aturan Asosiasi (FP-Growth) */}
+        <div className="mb-5">
+          <h3 className="text-base font-bold text-white flex items-center gap-2">
+            <ArrowRightLeft size={16} className="text-indigo-400" /> Aturan Asosiasi (MBA)
+          </h3>
+          <p className="text-xs text-zinc-500 mt-0.5">Contoh: Jika beli A maka beli B — daftar aturan asosiasi teratas.</p>
+        </div>
+
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          {rules.length === 0 ? (
+            <div className="rounded-2xl border border-zinc-850/60 bg-zinc-900/10 p-4 text-xs text-zinc-500 sm:col-span-2">Tidak ada aturan asosiasi yang tersedia.</div>
+          ) : (
+            rules.slice(0, 8).map(rule => (
+              <div key={rule.id} className="rounded-2xl border border-zinc-850 bg-zinc-950/60 p-4">
+                <div className="text-sm font-bold text-white">Jika beli <span className="text-cyan-300">{rule.itemA_name || rule.itemA_sku_id}</span> maka beli <span className="text-cyan-300">{rule.itemB_name || rule.itemB_sku_id}</span></div>
+                <div className="mt-2 text-xs text-zinc-400">Confidence: {(rule.confidence * 100).toFixed(1)}% · Support: {(rule.support * 100).toFixed(2)}%</div>
+              </div>
+            ))
+          )}
+        </div>
         <div className="mb-5">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
             <ArrowRightLeft size={16} className="text-indigo-400" /> Detail Asosiasi Produk

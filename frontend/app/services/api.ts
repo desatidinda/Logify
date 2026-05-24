@@ -560,7 +560,28 @@ export const inventoryApi = {
 
 export const marketBasketApi = {
   getRules: async (region: string = 'Central', minSupport: number = 0.05, minConfidence: number = 0.3): Promise<MarketBasketRule[]> => {
-    return MOCK_BASKET_RULES;
+    try {
+      const res = await backendApi.get('/api/fpgrowth', {
+        params: { region, min_support: minSupport, min_confidence: minConfidence }
+      });
+
+      const rules = (res.data.rules || []).map((r: any, idx: number) => ({
+        id: `rule-${idx}`,
+        itemA_sku_id: r.antecedent_sku || '',
+        itemA_name: r.antecedent || '',
+        itemB_sku_id: r.consequent_sku || '',
+        itemB_name: r.consequent || '',
+        support: Number(r.support) || 0,
+        confidence: Number(r.confidence) || 0,
+        lift: Number(r.lift) || 0,
+        frequency: Math.round((Number(r.support) || 0) * 1000)
+      })) as MarketBasketRule[];
+
+      return rules;
+    } catch (error) {
+      console.warn('FP-Growth backend call failed, returning mock rules', error);
+      return MOCK_BASKET_RULES;
+    }
   }
 };
 
