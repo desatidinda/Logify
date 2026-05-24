@@ -1,0 +1,47 @@
+# Logify Backend - Simplified Requirements (Windows-friendly)
+# Python 3.10+
+
+# Core Web Framework
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Async & HTTP
+httpx
+requests
+
+# Data Processing (pre-built wheels for Windows)
+pandas
+numpy
+
+# ML & Data Science
+scikit-learn
+xgboost
+mlxtend
+
+# Security & Auth
+python-jose[cryptography]
+passlib[bcrypt]
+cryptography
+bcrypt
+
+# Pydantic Validation
+pydantic
+pydantic-settings
+email-validator
+
+# Google AI
+google-generativeai
+
+# Utilities
+python-dotenv
+joblib
+
+# Testing (optional)
+pytest
+pytest-asyncio
+
+# Database (optional for real DB)
+sqlalchemy
+psycopg2-binary
+
