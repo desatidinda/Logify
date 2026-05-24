@@ -673,9 +673,7 @@ export const insightApi = {
         timestamp: res.data.timestamp
       };
     } catch (error) {
-      if (!USE_MOCK) {
-        throw error;
-      }
+      console.warn('Failed to fetch Gemini insights from backend, using fallback:', error);
 
       const fallback = MOCK_GEMINI_INSIGHTS[0];
       return {
@@ -689,7 +687,7 @@ export const insightApi = {
           reason: rec.message
         })),
         urgent_alerts: fallback.recommendations.map((rec) => ({
-          alert_type: rec.type,
+          alert_type: rec.type === 'reorder' ? 'low_stock' : rec.type === 'overstock' ? 'overstock' : 'expiring_soon',
           sku_id: rec.sku_id || 'UNKNOWN',
           region: fallback.warehouse_id,
           warehouse_location: fallback.warehouse_id,

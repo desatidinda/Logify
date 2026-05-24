@@ -15,7 +15,7 @@ class DistributionRecommendation(BaseModel):
 
 
 class UrgentAlert(BaseModel):
-    alert_type: Literal["stockout", "overstock", "expiring_soon"]
+    alert_type: Literal["stockout", "overstock", "expiring_soon", "low_stock"]
     sku_id: str
     region: Region
     warehouse_location: str | None = None
