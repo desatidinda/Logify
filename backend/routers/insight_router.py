@@ -16,7 +16,7 @@ from schemas import GeminiInsightResponse
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
-    prefix="/insight",
+    prefix="/api/insight",
     tags=["MBA Insights"]
 )
 
