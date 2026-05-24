@@ -11,10 +11,11 @@ try:
     from .ml_service import get_demand_service, get_segmentation_service
     from .apriori_service import get_apriori_service
     from .gemini_service import get_gemini_service
+    from .fpgrowth_service import get_fpgrowth_service
     __all__ = [
         'DemandPredictor', 'WarehouseSegmentationService', 'StockStrategyService', 'get_stock_strategy_service',
         'get_auth_service', 'get_etl_service', 'get_demand_service', 'get_segmentation_service',
-        'get_apriori_service', 'get_gemini_service'
+        'get_apriori_service', 'get_gemini_service', 'get_fpgrowth_service'
     ]
 except ImportError as e:
     # If team member services not available, just export core services
