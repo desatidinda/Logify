@@ -150,7 +150,7 @@ export default function DemandForecast() {
         <div>
           <h2 className="text-2xl font-bold text-white">Backend-driven demand prediction</h2>
           <p className="mt-2 max-w-3xl text-sm text-zinc-400">
-            Isi parameter inventori di bawah, kirim ke endpoint <span className="text-zinc-200">/api/predict/demand</span>, lalu lihat hasil prediksi, rekomendasi stok, dan grafik forecast yang dibangun dari response backend.
+            Isi parameter inventori, kemudian lihat hasil prediksi, rekomendasi stok, dan grafik forecast.
           </p>
         </div>
       </div>
@@ -222,6 +222,11 @@ export default function DemandForecast() {
                 <option value="B">B</option>
                 <option value="C">C</option>
               </select>
+              <div className="mt-2 text-xs text-zinc-500">
+                <div><strong>A</strong>: High-priority — fast-moving / high-value</div>
+                <div><strong>B</strong>: Medium-priority — moderate turnover</div>
+                <div><strong>C</strong>: Low-priority — slow-moving / low-value</div>
+              </div>
             </label>
 
             <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
@@ -454,9 +459,9 @@ export default function DemandForecast() {
             <Calendar size={16} className="text-cyan-400" />
           </div>
           <div className="space-y-3 text-sm text-zinc-400">
-            <p>1. Form input mengikuti schema `PredictionRequest` di backend.</p>
+            <p>1. Form input akan diprediksi.</p>
             <p>2. Endpoint `/api/predict/demand` mengembalikan prediksi harian dan strategi stok.</p>
-            <p>3. Frontend membangun grafik forecast dari output tersebut, jadi chart tidak lagi hardcoded.</p>
+            <p>3. Frontend membangun grafik forecast dari output.</p>
           </div>
         </div>
 

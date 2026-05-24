@@ -172,7 +172,7 @@ export default function MarketBasket() {
               Rekomendasi Distribusi AI
             </h2>
             <p className="mt-2 max-w-3xl text-sm text-zinc-400 leading-relaxed">
-              Analisis asosiasi keranjang pasar (MBA) terintegrasi dengan model generator **FP-Growth** dan **Google Gemini AI** untuk menyusun strategi pasokan cerdas.
+              Susun strategi distribusi cerdas dengan AI yang terintegrasi dengan data.
             </p>
           </div>
 

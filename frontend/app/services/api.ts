@@ -160,7 +160,7 @@ export const demandPredictionApi = {
           },
           current_situation: {
             current_stock: payload.Quantity_On_Hand,
-            days_of_inventory: predictedAvgDailySales > 0 ? Math.round((payload.Quantity_On_Hand / predictedAvgDailySales) * 10) / 10 : 'N/A',
+            days_of_inventory: predictedAvgDailySales > 0 ? Math.round((payload.Quantity_On_Hand / predictedAvgDailySales) * 10) / 10 : 0,
             stock_adequacy_ratio: minimumStockLevel > 0 ? Math.round((payload.Quantity_On_Hand / minimumStockLevel) * 100) / 100 : 0,
             status: payload.Quantity_On_Hand < minimumStockLevel ? 'LOW' : 'ADEQUATE',
             days_until_reorder_needed: predictedAvgDailySales > 0 ? Math.max(0, Math.round(((payload.Quantity_On_Hand - minimumStockLevel) / predictedAvgDailySales) * 10) / 10) : 0,
