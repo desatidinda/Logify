@@ -97,3 +97,45 @@ export interface DashboardSummary {
   totalInventoryValueUsd: number;
   averageForecastAccuracyPct: number;
 }
+
+export interface WarehouseSegmentationProfile {
+  cluster_id: number;
+  cluster_name?: string;
+  cluster_profile?: string;
+  warehouse_count?: number;
+  average_daily_sales?: number;
+  average_days_of_inventory?: number;
+  average_lead_time_days?: number;
+  average_supplier_ontime_pct?: number;
+  total_inventory_value_usd?: number;
+}
+
+export interface WarehouseSegmentationInfo {
+  model_type: string;
+  n_clusters?: number;
+  features?: string[];
+  n_features?: number;
+  n_warehouses?: number;
+  evaluation_metrics?: {
+    silhouette_score?: number | null;
+    davies_bouldin_index?: number | null;
+    calinski_harabasz?: number | null;
+  };
+  cluster_profiles?: WarehouseSegmentationProfile[];
+}
+
+export interface WarehouseSegmentationInput {
+  warehouse_name: string;
+  avg_daily_sales: number;
+  days_of_inventory: number;
+  lead_time_days: number;
+  supplier_ontime_pct: number;
+  total_inventory_value_usd: number;
+}
+
+export interface WarehouseSegmentationResult {
+  warehouse_name: string;
+  predicted_cluster: number;
+  cluster_characteristics?: Record<string, number>;
+  evaluation_metrics?: Record<string, number>;
+}

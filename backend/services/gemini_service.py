@@ -57,7 +57,7 @@ class GeminiService:
         prompt = f"""
         You are a supply chain optimization expert. Analyze the following data and provide:
         1. Executive summary dalam bahasa Indonesia
-        2. Distribution recommendations per region
+        2. Distribution recommendations per warehouse location
         3. Urgent alerts jika ada
 
         DEMAND PREDICTIONS (30 days forecast):
@@ -73,6 +73,9 @@ class GeminiService:
         - executive_summary: Ringkasan kondisi supply chain
         - distribution_recommendations: Array rekomendasi distribusi
         - urgent_alerts: Array alerts untuk kondisi kritis
+
+        Gunakan warehouse_location yang realistis dari data gudang, misalnya Bandung, Jakarta, Medan, Surabaya, dan Denpasar.
+        Jika perlu, tetap isi region, tetapi prioritas utama adalah warehouse_location.
 
         Semua dalam Bahasa Indonesia.
         """
@@ -187,14 +190,15 @@ class GeminiService:
         return {
             'executive_summary': """
             Analisis supply chain menunjukkan kondisi stabil dengan peluang optimasi di beberapa wilayah.
-            - Region Central menunjukkan demand yang tinggi dengan inventory yang sesuai
-            - Region East memiliki pertumbuhan penjualan 15% dan butuh restocking
-            - Region South perlu perhatian untuk mengurangi overstock di kategori furniture
-            - Region West adalah emerging market dengan potensi growth
+            - Jakarta menunjukkan demand yang tinggi dengan inventory yang sesuai
+            - Bandung memiliki pertumbuhan penjualan 15% dan butuh restocking
+            - Medan perlu perhatian untuk mengurangi overstock di kategori furniture
+            - Surabaya adalah emerging market dengan potensi growth
             """,
             'distribution_recommendations': [
                 {
                     'region': 'Central',
+                    'warehouse_location': 'Jakarta',
                     'product_category': 'Technology',
                     'recommended_quantity': 150,
                     'priority': 'high',
@@ -202,6 +206,7 @@ class GeminiService:
                 },
                 {
                     'region': 'East',
+                    'warehouse_location': 'Bandung',
                     'product_category': 'Office Supplies',
                     'recommended_quantity': 200,
                     'priority': 'high',
@@ -209,6 +214,7 @@ class GeminiService:
                 },
                 {
                     'region': 'South',
+                    'warehouse_location': 'Medan',
                     'product_category': 'Furniture',
                     'recommended_quantity': 50,
                     'priority': 'medium',
@@ -216,6 +222,7 @@ class GeminiService:
                 },
                 {
                     'region': 'West',
+                    'warehouse_location': 'Surabaya',
                     'product_category': 'Technology',
                     'recommended_quantity': 100,
                     'priority': 'medium',
@@ -227,14 +234,16 @@ class GeminiService:
                     'alert_type': 'low_stock',
                     'sku_id': 'TECH-001',
                     'region': 'Central',
-                    'description': 'Technology products stok rendah di Central region',
+                    'warehouse_location': 'Jakarta',
+                    'description': 'Technology products stok rendah di Jakarta warehouse',
                     'action_required': 'Immediate restocking recommended'
                 },
                 {
                     'alert_type': 'overstock',
                     'sku_id': 'FURN-005',
                     'region': 'South',
-                    'description': 'Furniture overstock di South region',
+                    'warehouse_location': 'Medan',
+                    'description': 'Furniture overstock di Medan warehouse',
                     'action_required': 'Consider promotional activities atau transfer ke region lain'
                 }
             ]

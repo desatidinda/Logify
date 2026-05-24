@@ -1,311 +1,378 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { 
-  Layers, 
-  HelpCircle, 
-  ArrowRight, 
-  Download, 
-  CheckCircle2, 
-  Sparkles,
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
+  Layers,
+  Play,
+  RefreshCw,
+  Sparkles,
   TrendingUp,
-  Package,
   Shield,
+  Package,
   ChevronsRight,
-  Play
 } from 'lucide-react';
-import { marketBasketApi } from '../services/api';
+import { insightApi } from '../services/api';
 
-interface BundleCard {
-  id: string;
-  number: string;
-  name: string;
-  badge: string;
-  badgeType: 'high' | 'seasonal' | 'emerging';
-  items: string;
-  lift: number;
-  gradient: string;
-  icon: any;
+type GeminiMarketBasketResponse = Awaited<ReturnType<typeof insightApi.getGeminiMarketBasket>>;
+
+type PriorityTone = 'high' | 'medium' | 'low';
+
+const priorityTone: Record<PriorityTone, { label: string; badge: string; chip: string; progress: string }> = {
+  high: {
+    label: 'HIGH PRIORITY',
+    badge: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
+    chip: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
+    progress: 'bg-rose-400',
+  },
+  medium: {
+    label: 'MEDIUM PRIORITY',
+    badge: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
+    chip: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
+    progress: 'bg-amber-400',
+  },
+  low: {
+    label: 'LOW PRIORITY',
+    badge: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
+    chip: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
+    progress: 'bg-emerald-400',
+  },
+};
+
+function normalizePriority(priority: string): PriorityTone {
+  if (priority === 'high') return 'high';
+  if (priority === 'medium') return 'medium';
+  return 'low';
 }
 
-interface BasketRule {
-  id: string;
-  itemA: string;
-  itemB: string;
-  support: number;
-  confidence: number;
-  lift: number;
-  region: string;
+function exportCsv(rows: GeminiMarketBasketResponse['distribution_recommendations']) {
+  const header = ['warehouse_location', 'product_category', 'recommended_quantity', 'priority', 'reason'];
+  const csvRows = [header.join(',')];
+
+  rows.forEach(row => {
+    csvRows.push([
+      row.warehouse_location || row.region,
+      row.product_category,
+      row.recommended_quantity,
+      row.priority,
+      `"${row.reason.replaceAll('"', '""')}"`,
+    ].join(','));
+  });
+
+  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', 'gemini_market_basket_recommendations.csv');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export default function MarketBasket() {
-  const [minSupport, setMinSupport] = useState<number>(0.05);
-  const [confidenceLevel, setConfidenceLevel] = useState<number>(0.3);
-  const [selectedRegion, setSelectedRegion] = useState<string>('Central');
-  
+  const [analysis, setAnalysis] = useState<GeminiMarketBasketResponse | null>(null);
+  const [selectedLocation, setSelectedLocation] = useState<string>('all');
   const [loading, setLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [rules, setRules] = useState<BasketRule[]>([]);
 
-  const fetchRules = async () => {
+  const fetchGeminiBasket = async () => {
     setLoading(true);
     try {
-      const data = await marketBasketApi.getRules(selectedRegion, minSupport, confidenceLevel);
-      setRules(data.map(r => ({
-        id: r.id,
-        itemA: r.itemA_name,
-        itemB: r.itemB_name,
-        support: r.support,
-        confidence: r.confidence,
-        lift: r.lift,
-        region: selectedRegion
-      })));
-    } catch (err) {
-      console.error(err);
+      const data = await insightApi.getGeminiMarketBasket();
+      setAnalysis(data);
+      setToastMessage('Gemini market basket berhasil dimuat.');
+      window.setTimeout(() => setToastMessage(null), 2500);
+    } catch (error) {
+      console.error(error);
+      setToastMessage('Gagal memuat hasil Gemini.');
+      window.setTimeout(() => setToastMessage(null), 2500);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchRules();
-  }, [selectedRegion]);
+    void fetchGeminiBasket();
+  }, []);
 
-  const bundles: BundleCard[] = [
-    {
-      id: 'b1',
-      number: 'BUNDLE #1',
-      name: 'Premium SKU Cluster',
-      badge: 'HIGH AFFINITY',
-      badgeType: 'high',
-      items: 'Laptop Case + Charger',
-      lift: 3.42,
-      gradient: 'from-indigo-650 to-indigo-900',
-      icon: Sparkles
-    },
-    {
-      id: 'b2',
-      number: 'BUNDLE #2',
-      name: 'Cold Chain Logistics',
-      badge: 'SEASONAL TREND',
-      badgeType: 'seasonal',
-      items: 'Dairy + Insulation Pack',
-      lift: 2.18,
-      gradient: 'from-teal-600 to-cyan-800',
-      icon: TrendingUp
-    },
-    {
-      id: 'b3',
-      number: 'BUNDLE #3',
-      name: 'Essentials Pack',
-      badge: 'EMERGING CLUSTER',
-      badgeType: 'emerging',
-      items: 'Water + Sanitizer',
-      lift: 1.85,
-      gradient: 'from-amber-600 to-rose-800',
-      icon: Shield
-    }
-  ];
+  const availableRegions = useMemo(() => {
+    const regions = (analysis?.distribution_recommendations.map(item => item.warehouse_location || item.region) || []).filter(
+      location => location && location !== 'all'
+    );
+    return ['all', ...Array.from(new Set(regions))];
+  }, [analysis]);
 
-  const handleRunAnalysis = () => {
-    fetchRules().then(() => {
-      setToastMessage("Apriori Association analysis completed successfully! Updated rule affinities.");
-      setTimeout(() => setToastMessage(null), 3000);
-    });
+  const filteredRecommendations = useMemo(() => {
+    if (!analysis) return [];
+    if (selectedLocation === 'all') return analysis.distribution_recommendations;
+    return analysis.distribution_recommendations.filter(item => (item.warehouse_location || item.region) === selectedLocation);
+  }, [analysis, selectedLocation]);
+
+  const filteredAlerts = useMemo(() => {
+    if (!analysis) return [];
+    if (selectedLocation === 'all') return analysis.urgent_alerts;
+    return analysis.urgent_alerts.filter(item => (item.warehouse_location || item.region) === selectedLocation);
+  }, [analysis, selectedLocation]);
+
+  const handleApplyStrategy = (label: string) => {
+    setToastMessage(`Strategi Gemini dipilih: ${label}`);
+    window.setTimeout(() => setToastMessage(null), 2500);
   };
 
-  const handleApplyStrategy = (bundleName: string) => {
-    setToastMessage(`Strategy successfully applied! Bundle "${bundleName}" is active in catalog.`);
-    setTimeout(() => setToastMessage(null), 4000);
+  const handleExport = () => {
+    if (!analysis) return;
+    exportCsv(filteredRecommendations);
   };
 
   return (
     <div className="space-y-8">
-      {/* Header & Parameters */}
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between border-b border-zinc-850 pb-4">
-        <div>
-          <h2 className="text-xl font-bold text-white">Market Basket Analysis</h2>
-          <p className="text-xs text-zinc-500 font-medium mt-1">
-            Identify product affinities and optimize inventory bundling strategies using AI association rules.
-          </p>
+      <div className="flex flex-col gap-4 rounded-3xl border border-zinc-850 bg-linear-to-br from-zinc-950 via-zinc-950 to-slate-950 p-6 shadow-lg">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-cyan-400">
+          <Sparkles size={14} /> Gemini Market Basket
         </div>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="text-2xl font-bold text-white">Gemini-driven distribution recommendations</h2>
+            <p className="mt-2 max-w-3xl text-sm text-zinc-400">
+              Halaman ini menampilkan hasil Gemini yang diambil langsung dari backend: distribution recommendations, urgent alerts, dan ringkasan eksekutif. Tidak ada bundle hardcoded.
+            </p>
+          </div>
 
-        {/* Parameters input */}
-        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-zinc-850 bg-zinc-950 p-4">
-          <div className="text-xs">
-            <span className="text-zinc-500 block text-[10px] font-bold uppercase">Region</span>
-            <select
-              value={selectedRegion}
-              onChange={(e) => setSelectedRegion(e.target.value)}
-              className="bg-transparent font-bold text-zinc-200 w-20 text-xs focus:outline-none mt-1 border-none cursor-pointer"
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-850 bg-zinc-950 p-4">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-zinc-400">
+              Warehouse Location
+              <select
+                value={selectedLocation}
+                onChange={e => setSelectedLocation(e.target.value)}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              >
+                {availableRegions.map(location => (
+                  <option key={`location-${location}`} value={location}>
+                    {location === 'all' ? 'All Locations' : location}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              onClick={fetchGeminiBasket}
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <option value="Central" className="bg-zinc-950 text-white">Central</option>
-              <option value="East" className="bg-zinc-950 text-white">East</option>
-              <option value="South" className="bg-zinc-950 text-white">South</option>
-              <option value="West" className="bg-zinc-950 text-white">West</option>
-            </select>
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              Refresh Gemini
+            </button>
           </div>
-          <div className="text-xs border-l border-zinc-850 pl-4">
-            <span className="text-zinc-500 block text-[10px] font-bold uppercase">Minimum Support</span>
-            <input 
-              type="number" 
-              step="0.01"
-              value={minSupport} 
-              onChange={(e) => setMinSupport(Number(e.target.value))}
-              className="bg-transparent font-bold text-zinc-200 w-16 text-xs focus:outline-none mt-1 border-b border-zinc-800"
-            />
-          </div>
-          <div className="text-xs border-l border-zinc-850 pl-4">
-            <span className="text-zinc-500 block text-[10px] font-bold uppercase">Confidence Level</span>
-            <input 
-              type="number" 
-              step="0.01"
-              value={confidenceLevel} 
-              onChange={(e) => setConfidenceLevel(Number(e.target.value))}
-              className="bg-transparent font-bold text-zinc-200 w-16 text-xs focus:outline-none mt-1 border-b border-zinc-800"
-            />
-          </div>
-          <button 
-            onClick={handleRunAnalysis}
-            disabled={loading}
-            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition-all cursor-pointer shadow-md disabled:opacity-50"
-          >
-            <Play size={10} className="fill-current" /> Run Analysis
-          </button>
         </div>
       </div>
 
-      {/* Toast Notification */}
       {toastMessage && (
-        <div className="rounded-xl bg-teal-500/10 border border-teal-500/20 p-4 text-xs text-teal-400 font-semibold flex items-center gap-2 animate-fade-in shadow-md">
-          <CheckCircle2 size={16} />
-          <span>{toastMessage}</span>
+        <div className="rounded-xl border border-teal-500/20 bg-teal-500/10 p-4 text-xs font-semibold text-teal-300 shadow-md">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={16} />
+            <span>{toastMessage}</span>
+          </div>
         </div>
       )}
 
-      {/* Bundle cards */}
-      <div className="grid gap-6 sm:grid-cols-3">
-        {bundles.map((bundle) => {
-          const Icon = bundle.icon;
-          return (
-            <div key={bundle.id} className="rounded-2xl border border-zinc-850 bg-zinc-950 p-5 shadow-lg flex flex-col justify-between space-y-4 hover:scale-[1.01] transition-transform">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold tracking-widest text-zinc-500 uppercase">{bundle.number}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[8px] font-bold border ${
-                    bundle.badgeType === 'high' 
-                      ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' 
-                      : bundle.badgeType === 'seasonal'
-                      ? 'bg-teal-500/10 text-teal-400 border-teal-500/20'
-                      : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                  }`}>
-                    {bundle.badge}
-                  </span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">{bundle.name}</h4>
-                  <div className="flex items-center justify-between text-xs text-zinc-400 mt-1">
-                    <span>{bundle.items}</span>
-                    <span className="font-bold text-indigo-400">Lift: {bundle.lift.toFixed(2)}</span>
-                  </div>
-                  {/* Small progress line */}
-                  <div className="h-1.5 w-full bg-zinc-900 rounded-full overflow-hidden border border-zinc-850 mt-1.5">
-                    <div 
-                      className={`h-full ${
-                        bundle.badgeType === 'high' ? 'bg-indigo-500' : bundle.badgeType === 'seasonal' ? 'bg-teal-500' : 'bg-amber-500'
-                      }`}
-                      style={{ width: `${(bundle.lift / 4) * 100}%` }}
-                    ></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Styled CSS image card representation */}
-              <div className={`h-36 rounded-xl bg-gradient-to-br ${bundle.gradient} border border-zinc-800/40 relative overflow-hidden flex items-center justify-center`}>
-                <div className="absolute right-0 bottom-0 -mr-8 -mb-8 h-24 w-24 rounded-full bg-white/5 blur-xl"></div>
-                <Icon size={44} className="text-white/20 animate-pulse" />
-              </div>
-
-              <button 
-                onClick={() => handleApplyStrategy(bundle.name)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 text-xs font-bold text-zinc-300 hover:bg-zinc-900 transition-all cursor-pointer text-center"
-              >
-                Apply Strategy
-              </button>
+      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+        <section className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h3 className="text-base font-bold text-white">Gemini recommendations</h3>
+              <p className="text-xs text-zinc-500">Distribution recommendations langsung dari response Gemini.</p>
             </div>
-          );
-        })}
+            <button
+              onClick={handleExport}
+              disabled={!analysis || filteredRecommendations.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-300 transition-colors hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Download size={14} /> Export CSV
+            </button>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {filteredRecommendations.map((item, index) => {
+              const tone = normalizePriority(item.priority);
+              const palette = priorityTone[tone];
+              const Icon = tone === 'high' ? Sparkles : tone === 'medium' ? TrendingUp : Shield;
+
+              return (
+                <article key={`${item.region}-${item.product_category}-${index}`} className="rounded-2xl border border-zinc-850 bg-zinc-950 p-5 shadow-lg">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`rounded-full border px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider ${palette.badge}`}>
+                      {palette.label}
+                    </span>
+                    <Icon size={16} className="text-zinc-500" />
+                  </div>
+
+                  <div className="mt-4 space-y-2">
+                    <h4 className="text-sm font-bold text-white">{item.product_category}</h4>
+                    <div className="flex items-center justify-between text-xs text-zinc-400">
+                      <span>Lokasi: {item.warehouse_location || item.region}</span>
+                      <span className="font-bold text-indigo-400">Qty: {item.recommended_quantity}</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full border border-zinc-850 bg-zinc-900 overflow-hidden">
+                      <div
+                        className={`h-full ${palette.progress}`}
+                        style={{ width: `${Math.min(100, Math.max(15, item.recommended_quantity / 5))}%` }}
+                      />
+                    </div>
+                    <p className="text-xs leading-relaxed text-zinc-400">{item.reason}</p>
+                  </div>
+
+                  <button
+                    onClick={() => handleApplyStrategy(`${item.product_category} - ${item.warehouse_location || item.region}`)}
+                    className="mt-4 w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 text-xs font-bold text-zinc-300 transition-colors hover:bg-zinc-900"
+                  >
+                    Apply Strategy
+                  </button>
+                </article>
+              );
+            })}
+
+            {!loading && filteredRecommendations.length === 0 && (
+              <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-6 text-sm text-zinc-400 sm:col-span-2 xl:col-span-3">
+                Tidak ada rekomendasi Gemini untuk filter region ini.
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 rounded-2xl border border-zinc-850 bg-zinc-900 p-5">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                <Layers size={14} /> Executive Summary
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+              {analysis?.executive_summary || 'Menunggu hasil Gemini...' }
+            </p>
+          </div>
+        </section>
+
+        <aside className="space-y-6">
+          <section className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-white">Insight Overview</h3>
+                <p className="text-xs text-zinc-500">Ringkasan hasil yang dihasilkan Gemini.</p>
+              </div>
+              <Package size={16} className="text-cyan-400" />
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-4">
+                <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Recommendations</div>
+                <div className="mt-2 text-2xl font-bold text-white">{analysis?.distribution_recommendations.length ?? 0}</div>
+              </div>
+              <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-4">
+                <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Urgent Alerts</div>
+                <div className="mt-2 text-2xl font-bold text-white">{filteredAlerts.length}</div>
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-white">Urgent Alerts</h3>
+                <p className="text-xs text-zinc-500">Alert langsung dari payload Gemini.</p>
+              </div>
+              <AlertTriangle size={16} className="text-amber-400" />
+            </div>
+
+            <div className="space-y-3">
+              {filteredAlerts.map((alert, index) => (
+                <div key={`${alert.sku_id}-${index}`} className="rounded-2xl border border-zinc-850 bg-zinc-900 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold uppercase tracking-[0.18em] text-rose-300">{alert.alert_type}</div>
+                      <div className="mt-1 text-sm font-bold text-white">{alert.sku_id}</div>
+                    </div>
+                    <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                            {alert.warehouse_location || alert.region}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-xs leading-relaxed text-zinc-400">{alert.description}</p>
+                  <p className="mt-2 text-xs font-semibold text-zinc-300">Action: {alert.action_required}</p>
+                </div>
+              ))}
+
+              {filteredAlerts.length === 0 && (
+                <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-5 text-sm text-zinc-400">
+                  Tidak ada urgent alert untuk region ini.
+                </div>
+              )}
+            </div>
+          </section>
+        </aside>
       </div>
 
-      {/* Rules discovery table */}
-      <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+      <section className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-base font-bold text-white">Association Rules Discovery</h3>
-            <p className="text-xs text-zinc-500">Showing 15 of 248 rules found</p>
+            <h3 className="text-base font-bold text-white">Recommendation details</h3>
+            <p className="text-xs text-zinc-500">Tabel detail hasil Gemini yang dipakai UI, bukan data statis.</p>
           </div>
-          <button className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-300 hover:bg-zinc-900 transition-all cursor-pointer">
-            <Download size={14} /> Export CSV
-          </button>
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-300">
+            <Play size={14} /> Powered by Gemini
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-zinc-850 text-xs text-zinc-400 font-bold uppercase">
-                <th className="py-3 px-4">Antecedents (Product A)</th>
-                <th className="py-3 px-4 text-center">Rel</th>
-                <th className="py-3 px-4">Consequents (Product B)</th>
-                <th className="py-3 px-4">Support</th>
-                <th className="py-3 px-4">Confidence</th>
-                <th className="py-3 px-4">Lift</th>
-                <th className="py-3 px-4 text-right">Region</th>
+              <tr className="border-b border-zinc-850 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                <th className="px-4 py-3">Warehouse Location</th>
+                <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Recommended Qty</th>
+                <th className="px-4 py-3">Priority</th>
+                <th className="px-4 py-3 text-right">Reason</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-900 text-xs text-zinc-300">
-              {rules.map((rule) => (
-                <tr key={rule.id} className="hover:bg-zinc-900/30 transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-white">{rule.itemA}</td>
-                  <td className="py-3.5 px-4 text-center text-zinc-600 font-bold">
-                    <ChevronsRight size={14} className="inline-block text-zinc-600" />
-                  </td>
-                  <td className="py-3.5 px-4 font-semibold text-zinc-200">{rule.itemB}</td>
-                  <td className="py-3.5 px-4 font-semibold text-zinc-450">{rule.support.toFixed(3)}</td>
-                  <td className="py-3.5 px-4 font-bold text-indigo-400">{(rule.confidence * 100).toFixed(0)}%</td>
-                  <td className="py-3.5 px-4">
-                    <span className={`inline-flex rounded px-2 py-0.5 font-bold ${
-                      rule.lift >= 3.0 
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                    }`}>
-                      {rule.lift.toFixed(2)}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-right text-zinc-400 font-medium">{rule.region}</td>
-                </tr>
-              ))}
+              {filteredRecommendations.map((item, index) => {
+                const tone = normalizePriority(item.priority);
+                const palette = priorityTone[tone];
+
+                return (
+                  <tr key={`${item.region}-${item.product_category}-row-${index}`} className="transition-colors hover:bg-zinc-900/30">
+                    <td className="px-4 py-3.5 font-bold text-white">{item.warehouse_location || item.region}</td>
+                    <td className="px-4 py-3.5 font-semibold text-zinc-200">{item.product_category}</td>
+                    <td className="px-4 py-3.5 font-bold text-indigo-400">{item.recommended_quantity}</td>
+                    <td className="px-4 py-3.5">
+                      <span className={`inline-flex rounded px-2 py-0.5 font-bold ${palette.chip}`}>
+                        {palette.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-right leading-relaxed text-zinc-400">
+                      {item.reason}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
 
-        {/* Footer pagination */}
         <div className="mt-4 flex items-center justify-between border-t border-zinc-900 pt-4 text-xs text-zinc-500">
           <div className="flex items-center gap-1">
-            <button className="rounded bg-zinc-900 px-2.5 py-1 font-semibold text-white border border-zinc-850 hover:bg-zinc-800 cursor-pointer">
+            <button className="cursor-pointer rounded bg-zinc-900 px-2.5 py-1 font-semibold text-white border border-zinc-850 hover:bg-zinc-800">
               <ChevronLeft size={12} className="inline-block" />
             </button>
-            <button className="rounded bg-blue-600 px-2.5 py-1 font-semibold text-white cursor-pointer">1</button>
-            <button className="rounded bg-zinc-900 px-2.5 py-1 font-semibold text-zinc-400 hover:bg-zinc-800 cursor-pointer">2</button>
-            <button className="rounded bg-zinc-900 px-2.5 py-1 font-semibold text-zinc-400 hover:bg-zinc-800 cursor-pointer">3</button>
-            <button className="rounded bg-zinc-900 px-2.5 py-1 font-semibold text-white border border-zinc-850 hover:bg-zinc-800 cursor-pointer">
+            <button className="cursor-pointer rounded bg-blue-600 px-2.5 py-1 font-semibold text-white">1</button>
+            <button className="cursor-pointer rounded bg-zinc-900 px-2.5 py-1 font-semibold text-zinc-400 hover:bg-zinc-800">2</button>
+            <button className="cursor-pointer rounded bg-zinc-900 px-2.5 py-1 font-semibold text-zinc-400 hover:bg-zinc-800">3</button>
+            <button className="cursor-pointer rounded bg-zinc-900 px-2.5 py-1 font-semibold text-white border border-zinc-850 hover:bg-zinc-800">
               <ChevronRight size={12} className="inline-block" />
             </button>
           </div>
-          <span>Displaying 6 results per page</span>
+          <span>{filteredRecommendations.length} Gemini recommendations displayed</span>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

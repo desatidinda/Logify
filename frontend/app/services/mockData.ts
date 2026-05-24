@@ -1,5 +1,4 @@
 import { 
-  MlRegionCluster, 
   DimWarehouse, 
   DimSku, 
   DimSupplier, 
@@ -10,34 +9,12 @@ import {
   MarketBasketRule
 } from '../types';
 
-export const MOCK_CLUSTERS: MlRegionCluster[] = [
-  { 
-    cluster_id: 1, 
-    cluster_name: 'Cluster Alpha (High-Value)', 
-    cluster_profile: 'Maintain premium service levels and prioritize rapid air-freight logistics for these high-margin corridors.' 
-  },
-  { 
-    cluster_id: 2, 
-    cluster_name: 'Cluster Beta (Price-Sensitive)', 
-    cluster_profile: 'Optimize for volume-based discounts and lean ocean-freight options to preserve competitive pricing.' 
-  },
-  { 
-    cluster_id: 3, 
-    cluster_name: 'Cluster Gamma (High-Demand)', 
-    cluster_profile: 'Implement automated sorting and high-frequency hub transfers to manage the sheer volume of daily transactions.' 
-  },
-  { 
-    cluster_id: 4, 
-    cluster_name: 'Cluster Delta (Low-Engagement)', 
-    cluster_profile: 'Re-evaluate logistics partnerships or pivot marketing focus to under-served niche industrial sectors.' 
-  }
-];
-
 export const MOCK_WAREHOUSES: DimWarehouse[] = [
-  { warehouse_id: 'JKT-CTR', location_name: 'Jakarta Central Hub', cluster_id: 1 },
-  { warehouse_id: 'BDG-HUB', location_name: 'Bandung Hub', cluster_id: 2 },
-  { warehouse_id: 'SBY-PRT', location_name: 'Surabaya Port Depot', cluster_id: 3 },
-  { warehouse_id: 'MDN-WH', location_name: 'Medan Warehouse', cluster_id: 4 }
+  { warehouse_id: 'WHJKT', location_name: 'Jakarta Hub', cluster_id: 1 },
+  { warehouse_id: 'WHBDG', location_name: 'Bandung Hub', cluster_id: 2 },
+  { warehouse_id: 'WHDPS', location_name: 'Denpasar Hub', cluster_id: 3 },
+  { warehouse_id: 'WHSBY', location_name: 'Surabaya Hub', cluster_id: 4 },
+  { warehouse_id: 'WHMDN', location_name: 'Medan Hub', cluster_id: 5 }
 ];
 
 export const MOCK_SKUS: DimSku[] = [
@@ -56,18 +33,19 @@ export const MOCK_SUPPLIERS: DimSupplier[] = [
 ];
 
 export const MOCK_PLANNING_METRICS: FactPlanningMetric[] = [
-  { plan_id: 'PL-001', sku_id: 'JKT-EL-001', warehouse_id: 'JKT-CTR', avg_daily_sales: 3.5, reorder_point: 20, safety_stock: 10, lead_time_days: 5, demand_forecast_accuracy_pct: 88.5 },
-  { plan_id: 'PL-002', sku_id: 'BDG-CL-042', warehouse_id: 'BDG-HUB', avg_daily_sales: 15.0, reorder_point: 200, safety_stock: 100, lead_time_days: 7, demand_forecast_accuracy_pct: 82.0 },
-  { plan_id: 'PL-003', sku_id: 'SBY-FD-901', warehouse_id: 'SBY-PRT', avg_daily_sales: 8.5, reorder_point: 100, safety_stock: 50, lead_time_days: 6, demand_forecast_accuracy_pct: 85.6 },
-  { plan_id: 'PL-004', sku_id: 'MDN-HM-221', warehouse_id: 'MDN-WH', avg_daily_sales: 2.1, reorder_point: 30, safety_stock: 15, lead_time_days: 10, demand_forecast_accuracy_pct: 81.2 },
-  { plan_id: 'PL-005', sku_id: 'JKT-EL-090', warehouse_id: 'JKT-CTR', avg_daily_sales: 2.8, reorder_point: 15, safety_stock: 8, lead_time_days: 5, demand_forecast_accuracy_pct: 89.7 }
+  { plan_id: 'PL-001', sku_id: 'JKT-EL-001', warehouse_id: 'WHJKT', avg_daily_sales: 3.5, reorder_point: 20, safety_stock: 10, lead_time_days: 5, demand_forecast_accuracy_pct: 88.5 },
+  { plan_id: 'PL-002', sku_id: 'BDG-CL-042', warehouse_id: 'WHBDG', avg_daily_sales: 15.0, reorder_point: 200, safety_stock: 100, lead_time_days: 7, demand_forecast_accuracy_pct: 82.0 },
+  { plan_id: 'PL-003', sku_id: 'DPS-FD-111', warehouse_id: 'WHDPS', avg_daily_sales: 6.8, reorder_point: 55, safety_stock: 25, lead_time_days: 8, demand_forecast_accuracy_pct: 86.4 },
+  { plan_id: 'PL-004', sku_id: 'SBY-FD-901', warehouse_id: 'WHSBY', avg_daily_sales: 8.5, reorder_point: 100, safety_stock: 50, lead_time_days: 6, demand_forecast_accuracy_pct: 85.6 },
+  { plan_id: 'PL-005', sku_id: 'MDN-HM-221', warehouse_id: 'WHMDN', avg_daily_sales: 2.1, reorder_point: 30, safety_stock: 15, lead_time_days: 10, demand_forecast_accuracy_pct: 81.2 },
+  { plan_id: 'PL-006', sku_id: 'JKT-EL-090', warehouse_id: 'WHJKT', avg_daily_sales: 2.8, reorder_point: 15, safety_stock: 8, lead_time_days: 5, demand_forecast_accuracy_pct: 89.7 }
 ];
 
 export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
   {
     snapshot_id: 'SN-001',
     sku_id: 'JKT-EL-001',
-    warehouse_id: 'JKT-CTR',
+    warehouse_id: 'WHJKT',
     supplier_id: 'SUP-ELEC',
     record_date: '2026-05-24',
     quantity_on_hand: 42, 
@@ -85,7 +63,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
   {
     snapshot_id: 'SN-002',
     sku_id: 'BDG-CL-042',
-    warehouse_id: 'BDG-HUB',
+    warehouse_id: 'WHBDG',
     supplier_id: 'SUP-TEX',
     record_date: '2026-05-24',
     quantity_on_hand: 890, 
@@ -103,7 +81,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
   {
     snapshot_id: 'SN-003',
     sku_id: 'SBY-FD-901',
-    warehouse_id: 'SBY-PRT',
+    warehouse_id: 'WHSBY',
     supplier_id: 'SUP-AGRO',
     record_date: '2026-05-24',
     quantity_on_hand: 450, 
@@ -121,7 +99,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
   {
     snapshot_id: 'SN-004',
     sku_id: 'MDN-HM-221',
-    warehouse_id: 'MDN-WH',
+    warehouse_id: 'WHMDN',
     supplier_id: 'SUP-FURN',
     record_date: '2026-05-24',
     quantity_on_hand: 120, 
@@ -139,7 +117,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
   {
     snapshot_id: 'SN-005',
     sku_id: 'JKT-EL-090',
-    warehouse_id: 'JKT-CTR',
+    warehouse_id: 'WHJKT',
     supplier_id: 'SUP-ELEC',
     record_date: '2026-05-24',
     quantity_on_hand: 12, 
@@ -158,28 +136,34 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
 
 export const MOCK_DEMAND_PREDICTIONS: MlDemandPrediction[] = [
   // Predictions matching week format or timeline for Jakarta
-  { prediction_id: 'PR-001', sku_id: 'JKT-EL-001', warehouse_id: 'JKT-CTR', predicted_qty: 120, target_date: 'Minggu 1' },
-  { prediction_id: 'PR-002', sku_id: 'JKT-EL-001', warehouse_id: 'JKT-CTR', predicted_qty: 110, target_date: 'Minggu 2' },
-  { prediction_id: 'PR-003', sku_id: 'JKT-EL-001', warehouse_id: 'JKT-CTR', predicted_qty: 150, target_date: 'Minggu 3' },
-  { prediction_id: 'PR-004', sku_id: 'JKT-EL-001', warehouse_id: 'JKT-CTR', predicted_qty: 135, target_date: 'Minggu 4' },
+  { prediction_id: 'PR-001', sku_id: 'JKT-EL-001', warehouse_id: 'WHJKT', predicted_qty: 120, target_date: 'Minggu 1' },
+  { prediction_id: 'PR-002', sku_id: 'JKT-EL-001', warehouse_id: 'WHJKT', predicted_qty: 110, target_date: 'Minggu 2' },
+  { prediction_id: 'PR-003', sku_id: 'JKT-EL-001', warehouse_id: 'WHJKT', predicted_qty: 150, target_date: 'Minggu 3' },
+  { prediction_id: 'PR-004', sku_id: 'JKT-EL-001', warehouse_id: 'WHJKT', predicted_qty: 135, target_date: 'Minggu 4' },
   
   // Bandung
-  { prediction_id: 'PR-011', sku_id: 'BDG-CL-042', warehouse_id: 'BDG-HUB', predicted_qty: 90, target_date: 'Minggu 1' },
-  { prediction_id: 'PR-012', sku_id: 'BDG-CL-042', warehouse_id: 'BDG-HUB', predicted_qty: 85, target_date: 'Minggu 2' },
-  { prediction_id: 'PR-013', sku_id: 'BDG-CL-042', warehouse_id: 'BDG-HUB', predicted_qty: 110, target_date: 'Minggu 3' },
-  { prediction_id: 'PR-014', sku_id: 'BDG-CL-042', warehouse_id: 'BDG-HUB', predicted_qty: 95, target_date: 'Minggu 4' },
+  { prediction_id: 'PR-011', sku_id: 'BDG-CL-042', warehouse_id: 'WHBDG', predicted_qty: 90, target_date: 'Minggu 1' },
+  { prediction_id: 'PR-012', sku_id: 'BDG-CL-042', warehouse_id: 'WHBDG', predicted_qty: 85, target_date: 'Minggu 2' },
+  { prediction_id: 'PR-013', sku_id: 'BDG-CL-042', warehouse_id: 'WHBDG', predicted_qty: 110, target_date: 'Minggu 3' },
+  { prediction_id: 'PR-014', sku_id: 'BDG-CL-042', warehouse_id: 'WHBDG', predicted_qty: 95, target_date: 'Minggu 4' },
+
+  // Denpasar
+  { prediction_id: 'PR-015', sku_id: 'DPS-FD-111', warehouse_id: 'WHDPS', predicted_qty: 70, target_date: 'Minggu 1' },
+  { prediction_id: 'PR-016', sku_id: 'DPS-FD-111', warehouse_id: 'WHDPS', predicted_qty: 75, target_date: 'Minggu 2' },
+  { prediction_id: 'PR-017', sku_id: 'DPS-FD-111', warehouse_id: 'WHDPS', predicted_qty: 80, target_date: 'Minggu 3' },
+  { prediction_id: 'PR-018', sku_id: 'DPS-FD-111', warehouse_id: 'WHDPS', predicted_qty: 78, target_date: 'Minggu 4' },
 
   // Surabaya
-  { prediction_id: 'PR-021', sku_id: 'SBY-FD-901', warehouse_id: 'SBY-PRT', predicted_qty: 140, target_date: 'Minggu 1' },
-  { prediction_id: 'PR-022', sku_id: 'SBY-FD-901', warehouse_id: 'SBY-PRT', predicted_qty: 135, target_date: 'Minggu 2' },
-  { prediction_id: 'PR-023', sku_id: 'SBY-FD-901', warehouse_id: 'SBY-PRT', predicted_qty: 130, target_date: 'Minggu 3' },
-  { prediction_id: 'PR-024', sku_id: 'SBY-FD-901', warehouse_id: 'SBY-PRT', predicted_qty: 148, target_date: 'Minggu 4' },
+  { prediction_id: 'PR-021', sku_id: 'SBY-FD-901', warehouse_id: 'WHSBY', predicted_qty: 140, target_date: 'Minggu 1' },
+  { prediction_id: 'PR-022', sku_id: 'SBY-FD-901', warehouse_id: 'WHSBY', predicted_qty: 135, target_date: 'Minggu 2' },
+  { prediction_id: 'PR-023', sku_id: 'SBY-FD-901', warehouse_id: 'WHSBY', predicted_qty: 130, target_date: 'Minggu 3' },
+  { prediction_id: 'PR-024', sku_id: 'SBY-FD-901', warehouse_id: 'WHSBY', predicted_qty: 148, target_date: 'Minggu 4' },
 
   // Medan
-  { prediction_id: 'PR-031', sku_id: 'MDN-HM-221', warehouse_id: 'MDN-WH', predicted_qty: 60, target_date: 'Minggu 1' },
-  { prediction_id: 'PR-032', sku_id: 'MDN-HM-221', warehouse_id: 'MDN-WH', predicted_qty: 65, target_date: 'Minggu 2' },
-  { prediction_id: 'PR-033', sku_id: 'MDN-HM-221', warehouse_id: 'MDN-WH', predicted_qty: 55, target_date: 'Minggu 3' },
-  { prediction_id: 'PR-034', sku_id: 'MDN-HM-221', warehouse_id: 'MDN-WH', predicted_qty: 70, target_date: 'Minggu 4' }
+  { prediction_id: 'PR-031', sku_id: 'MDN-HM-221', warehouse_id: 'WHMDN', predicted_qty: 60, target_date: 'Minggu 1' },
+  { prediction_id: 'PR-032', sku_id: 'MDN-HM-221', warehouse_id: 'WHMDN', predicted_qty: 65, target_date: 'Minggu 2' },
+  { prediction_id: 'PR-033', sku_id: 'MDN-HM-221', warehouse_id: 'WHMDN', predicted_qty: 55, target_date: 'Minggu 3' },
+  { prediction_id: 'PR-034', sku_id: 'MDN-HM-221', warehouse_id: 'WHMDN', predicted_qty: 70, target_date: 'Minggu 4' }
 ];
 
 export const MOCK_GEMINI_INSIGHTS: AiGeminiInsight[] = [

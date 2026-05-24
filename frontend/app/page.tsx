@@ -6,7 +6,6 @@ import {
   inventoryApi, 
   forecastApi, 
   actionCenterApi,
-  warehouseApi,
   insightApi,
   JoinedInventoryItem
 } from './services/api';
@@ -24,9 +23,7 @@ import {
   FileText,
   Plus,
   MapPin,
-  Award,
-  HelpCircle,
-  ShieldAlert
+  
 } from 'lucide-react';
 import { 
   ResponsiveContainer, 
@@ -42,6 +39,7 @@ import {
 export default function Dashboard() {
   const [warehouses, setWarehouses] = useState<DimWarehouse[]>([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('all');
+  const [forecastChartData, setForecastChartData] = useState<Array<Record<string, string | number>>>([]);
   
   const [alerts, setAlerts] = useState<GeminiRecommendation[]>([]);
   const [products, setProducts] = useState<JoinedInventoryItem[]>([]);
@@ -59,20 +57,25 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Hardcoded mockup predictions matching the Figma line chart layout (Jakarta, Bandung, Surabaya, Medan)
-  const figmaChartData = [
-    { name: 'Minggu 1', Jakarta: 110, Bandung: 80, Surabaya: 140, Medan: 55 },
-    { name: 'Minggu 2', Jakarta: 125, Bandung: 95, Surabaya: 130, Medan: 68 },
-    { name: 'Minggu 3', Jakarta: 105, Bandung: 82, Surabaya: 148, Medan: 60 },
-    { name: 'Minggu 4', Jakarta: 142, Bandung: 112, Surabaya: 135, Medan: 75 },
-  ];
-
   const fetchInitialData = async () => {
     try {
-      const whList = await warehouseApi.getWarehouses();
-      setWarehouses(whList);
+      const allProducts = await inventoryApi.getProducts('all');
+      const uniqueWarehouses = Array.from(
+        allProducts.reduce((map, product) => {
+          if (!map.has(product.warehouse_id)) {
+            map.set(product.warehouse_id, {
+              warehouse_id: product.warehouse_id,
+              location_name: product.location_name,
+              cluster_id: 0
+            });
+          }
+          return map;
+        }, new Map<string, DimWarehouse>()).values()
+      );
+      setWarehouses(uniqueWarehouses);
     } catch (err) {
       console.error('Gagal mengambil daftar gudang:', err);
+      setWarehouses([]);
     }
   };
 
@@ -88,6 +91,21 @@ export default function Dashboard() {
       setProducts(prod);
       setSummary(summ);
       setNarrativeInsight(ins);
+      if (whId === 'all') {
+        const uniqueWarehouses = Array.from(
+          prod.reduce((map, product) => {
+            if (!map.has(product.warehouse_id)) {
+              map.set(product.warehouse_id, {
+                warehouse_id: product.warehouse_id,
+                location_name: product.location_name,
+                cluster_id: 0
+              });
+            }
+            return map;
+          }, new Map<string, DimWarehouse>()).values()
+        );
+        setWarehouses(uniqueWarehouses);
+      }
       setLoading(false);
     } catch (err: any) {
       console.error(err);
@@ -104,45 +122,26 @@ export default function Dashboard() {
     fetchWarehouseData(selectedWarehouseId);
   }, [selectedWarehouseId]);
 
-  // Cluster definitions from Figma image
-  const clusters = [
-    {
-      code: 'CLUSTER ALPHA',
-      name: 'High-Value',
-      regions: 'North America, Western Europe, East Asia',
-      categories: 'Tech Infrastructure, Luxury Components, Precision Medical',
-      quote: 'Maintain premium service levels and prioritize rapid air-freight logistics for these high-margin corridors.',
-      color: 'border-indigo-500/20 bg-indigo-500/[0.01] text-indigo-400',
-      icon: Award
-    },
-    {
-      code: 'CLUSTER BETA',
-      name: 'Price-Sensitive',
-      regions: 'South Asia, Latin America, Eastern Europe',
-      categories: 'Fast Fashion, Consumer Staples, Generic Electronics',
-      quote: 'Optimize for volume-based discounts and lean ocean-freight options to preserve competitive pricing.',
-      color: 'border-amber-500/20 bg-amber-500/[0.01] text-amber-400',
-      icon: HelpCircle
-    },
-    {
-      code: 'CLUSTER GAMMA',
-      name: 'High-Demand',
-      regions: 'Mainland China, Southeast Asia, UK',
-      categories: 'E-commerce Parcels, Industrial Parts, Perishables',
-      quote: 'Implement automated sorting and high-frequency hub transfers to manage the sheer volume of daily transactions.',
-      color: 'border-teal-500/20 bg-teal-500/[0.01] text-teal-400',
-      icon: TrendingUp
-    },
-    {
-      code: 'CLUSTER DELTA',
-      name: 'Low-Engagement',
-      regions: 'Central Africa, Oceania, Remote Nordics',
-      categories: 'Seasonal Equipment, Bulk Raw Material, Specialized Parts',
-      quote: 'Re-evaluate logistics partnerships or pivot marketing focus to under-served niche industrial sectors.',
-      color: 'border-rose-500/20 bg-rose-500/[0.01] text-rose-400',
-      icon: ShieldAlert
-    }
-  ];
+  useEffect(() => {
+    const loadForecastChart = async () => {
+      try {
+        const data = await forecastApi.getForecastData('all', selectedWarehouseId);
+        setForecastChartData(data);
+      } catch (error) {
+        console.error('Gagal memuat grafik forecast:', error);
+        setForecastChartData([]);
+      }
+    };
+
+    void loadForecastChart();
+  }, [selectedWarehouseId]);
+
+  const chartSeriesKeys = React.useMemo(
+    () => (forecastChartData.length > 0 ? Object.keys(forecastChartData[0]).filter(key => key !== 'date') : []),
+    [forecastChartData]
+  );
+
+  const chartColors = ['#3b82f6', '#f59e0b', '#8b5cf6', '#10b981', '#ef4444'];
 
   if (loading) {
     return (
@@ -233,23 +232,30 @@ export default function Dashboard() {
         <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg lg:col-span-2">
           <div className="mb-4">
             <h3 className="text-base font-bold text-white">Demand Forecast 30 Hari</h3>
-            <p className="text-xs text-zinc-500">Hasil prediksi peramalan per wilayah</p>
+            <p className="text-xs text-zinc-500">Hasil prediksi berbasis backend untuk warehouse yang dipilih.</p>
           </div>
           <div className="h-80 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={figmaChartData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+              <LineChart data={forecastChartData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                <XAxis dataKey="name" stroke="#9ca3af" fontSize={11} tickLine={false} />
+                <XAxis dataKey="date" stroke="#9ca3af" fontSize={11} tickLine={false} />
                 <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} />
                 <Tooltip 
                   contentStyle={{ backgroundColor: '#09090b', borderColor: '#27272a', color: '#f4f4f5', borderRadius: 8 }}
                   labelClassName="font-bold text-xs"
                 />
                 <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '11px' }} />
-                <Line name="Jakarta" type="monotone" dataKey="Jakarta" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
-                <Line name="Bandung" type="monotone" dataKey="Bandung" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
-                <Line name="Surabaya" type="monotone" dataKey="Surabaya" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 3 }} />
-                <Line name="Medan" type="monotone" dataKey="Medan" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
+                {chartSeriesKeys.map((seriesKey, index) => (
+                  <Line
+                    key={seriesKey}
+                    name={seriesKey}
+                    type="monotone"
+                    dataKey={seriesKey}
+                    stroke={chartColors[index % chartColors.length]}
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                ))}
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -287,47 +293,6 @@ export default function Dashboard() {
           </Link>
         </div>
       </div>
-      {/* Middle Section: 4 Cluster Regional Cards */}
-      <div className="space-y-4">
-        <div>
-          <h3 className="text-base font-bold text-white">Segmentasi Wilayah Pelanggan</h3>
-          <p className="text-xs text-zinc-500">K-Means Cluster karakteristik logistik regional</p>
-        </div>
-        <div className="grid gap-6 md:grid-cols-2">
-          {clusters.map((cluster) => {
-            const Icon = cluster.icon;
-            return (
-              <div key={cluster.code} className={`rounded-2xl border p-6 space-y-4 shadow-lg ${cluster.color}`}>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="text-[9px] font-bold tracking-widest text-zinc-500 uppercase">{cluster.code}</span>
-                    <h4 className="text-base font-bold text-white mt-0.5">{cluster.name}</h4>
-                  </div>
-                  <div className="rounded-xl bg-zinc-900 border border-zinc-850 p-2 text-zinc-400">
-                    <Icon size={18} />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <span className="text-zinc-500 font-medium block">Primary Regions:</span>
-                    <p className="text-zinc-300 font-bold mt-0.5">{cluster.regions}</p>
-                  </div>
-                  <div>
-                    <span className="text-zinc-500 font-medium block">Top Categories:</span>
-                    <p className="text-zinc-300 font-bold mt-0.5">{cluster.categories}</p>
-                  </div>
-                </div>
-
-                <blockquote className="border-l-2 border-zinc-800 pl-4 py-1 text-xs italic text-zinc-400">
-                  "{cluster.quote}"
-                </blockquote>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Bottom Section: Ringkasan Inventaris */}
       <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

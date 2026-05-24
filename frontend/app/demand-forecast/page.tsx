@@ -1,358 +1,478 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { 
-  TrendingUp, 
-  MapPin, 
-  Package, 
-  Calendar, 
-  RefreshCw, 
-  Download, 
+  AlertTriangle,
+  Calendar,
   CheckCircle2,
-  Zap,
+  Download,
+  Package,
+  RefreshCw,
+  Sparkles,
   Target,
-  Sparkles
+  TrendingUp,
+  Zap
 } from 'lucide-react';
-import { 
-  ResponsiveContainer, 
-  LineChart, 
-  Line, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend 
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
-import { forecastApi } from '../services/api';
+import { demandPredictionApi, DemandPredictionInput, DemandPredictionResponse } from '../services/api';
+
+type ForecastPoint = {
+  name: string;
+  Forecast: number;
+  Lower: number;
+  Upper: number;
+  Stock: number;
+};
+
+const DEFAULT_FORM: DemandPredictionInput = {
+  Category: 'Pantry',
+  Warehouse_ID: 'WHJKT',
+  ABC_Class: 'B',
+  Quantity_On_Hand: 0,
+  Safety_Stock: 0,
+  Reorder_Point: 0,
+  Lead_Time_Days: 0,
+  Supplier_OnTime_Pct: 0,
+  Total_Inventory_Value_USD: 0,
+};
+
+const forecastWindowOptions = [
+  { label: '30 Hari', value: 30 },
+  { label: '60 Hari', value: 60 },
+  { label: '90 Hari', value: 90 },
+];
+
+function buildForecastSeries(
+  response: DemandPredictionResponse,
+  horizon: number,
+  currentStock: number
+): ForecastPoint[] {
+  const base = response.prediction.predicted_avg_daily_sales;
+  const error = response.prediction.expected_error_rate;
+  const seasonalPattern = [0.01, 0.03, 0.05, 0.02, -0.01, -0.04, -0.02];
+
+  return Array.from({ length: horizon }, (_, index) => {
+    const day = index + 1;
+    const seasonalFactor = seasonalPattern[index % seasonalPattern.length];
+    const forecast = Math.max(0, Math.round(base * (1 + seasonalFactor) * 10) / 10);
+
+    return {
+      name: `Day ${day}`,
+      Forecast: forecast,
+      Lower: Math.max(0, Math.round((forecast - error) * 10) / 10),
+      Upper: Math.round((forecast + error) * 10) / 10,
+      Stock: currentStock,
+    };
+  });
+}
 
 export default function DemandForecast() {
-  const [selectedRegion, setSelectedRegion] = useState<string>('all');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [forecastWindow, setForecastWindow] = useState<string>('30d');
-  
+  const [form, setForm] = useState<DemandPredictionInput>(DEFAULT_FORM);
+  const [forecastWindow, setForecastWindow] = useState<number>(30);
   const [loading, setLoading] = useState(false);
-  const [showToast, setShowToast] = useState(false);
-  const [chartData, setChartData] = useState<any[]>([]);
+  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [response, setResponse] = useState<DemandPredictionResponse | null>(null);
+  const [chartData, setChartData] = useState<ForecastPoint[]>([]);
 
-  const fetchForecast = async () => {
+  const runPrediction = async (payload: DemandPredictionInput = form) => {
     setLoading(true);
+    setErrorMessage('');
+
     try {
-      // Map selector values to actual backend parameters
-      const data = await forecastApi.getForecastData(selectedCategory, selectedRegion);
-      
-      // Let's reformat data to line chart format expected
-      // Since getForecastData returns an array of dates, we can map them:
-      const mapped = data.map(item => {
-        const row: any = { name: item.date };
-        if (item.actualSales !== undefined) {
-          row.Actual = item.actualSales;
-        }
-        row.Forecast = item.forecastedDemand;
-        row.Lower = item.confidenceLower;
-        row.Upper = item.confidenceUpper;
-        return row;
-      });
-      setChartData(mapped);
-    } catch (err) {
-      console.error(err);
+      const result = await demandPredictionApi.predict(payload);
+      setResponse(result);
+      setChartData(buildForecastSeries(result, forecastWindow, payload.Quantity_On_Hand));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Prediction failed';
+      setErrorMessage(message);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchForecast();
-  }, [selectedRegion, selectedCategory]);
+    void runPrediction(DEFAULT_FORM);
+    // Only run once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const handleUpdateForecast = () => {
-    setLoading(true);
-    fetchForecast().then(() => {
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 3000);
-    });
+  useEffect(() => {
+    if (!response) {
+      return;
+    }
+
+    setChartData(buildForecastSeries(response, forecastWindow, form.Quantity_On_Hand));
+  }, [forecastWindow, form.Quantity_On_Hand, response]);
+
+  const summaryCards = useMemo(() => {
+    if (!response) {
+      return null;
+    }
+
+    return {
+      predictedSales: response.prediction.predicted_avg_daily_sales,
+      errorMargin: response.prediction.expected_error_rate,
+      confidence: response.stock_strategy.demand_forecast.confidence_level,
+      minimumStock: response.stock_strategy.stock_analysis.minimum_stock_level,
+      orderQuantity: response.stock_strategy.recommendation.order_quantity,
+      urgency: response.stock_strategy.recommendation.urgency,
+    };
+  }, [response]);
+
+  const handleChange = <K extends keyof DemandPredictionInput>(field: K, value: DemandPredictionInput[K]) => {
+    setForm(prev => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await runPrediction(form);
   };
 
   return (
     <div className="space-y-8">
-      {/* Title Header */}
-      <div>
-        <h2 className="text-xl font-bold text-white">Demand Forecast Projections</h2>
-        <p className="text-xs text-zinc-500 font-medium mt-1">AI-driven predictive demand modeling across global regional hubs</p>
-      </div>
-
-      {/* Filter / Action Toolbar */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 rounded-2xl border border-zinc-850 bg-zinc-950 p-4">
-        {/* Region selector */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase">Region</label>
-          <select 
-            value={selectedRegion}
-            onChange={(e) => setSelectedRegion(e.target.value)}
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="all">All Regions (Indonesia)</option>
-            <option value="jkt">Jakarta (DKI)</option>
-            <option value="bdg">Bandung (Jabar)</option>
-            <option value="sby">Surabaya (Jatim)</option>
-            <option value="mdn">Medan (Sumut)</option>
-          </select>
+      <div className="flex flex-col gap-3 rounded-3xl border border-zinc-850 bg-linear-to-br from-zinc-950 via-zinc-950 to-slate-950 p-6 shadow-lg">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-cyan-400">
+          <Sparkles size={14} /> Demand Forecast Workspace
         </div>
-
-        {/* Category selector */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase">Category</label>
-          <select 
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="all">All Categories</option>
-            <option value="elec">Electronics</option>
-            <option value="apparel">Apparel</option>
-            <option value="fmcg">FMCG</option>
-            <option value="auto">Automotive</option>
-          </select>
-        </div>
-
-        {/* Forecast Window */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase">Forecast Window</label>
-          <select 
-            value={forecastWindow}
-            onChange={(e) => setForecastWindow(e.target.value)}
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="30d">Next 30 Days (Predictive)</option>
-            <option value="60d">Next 60 Days (Predictive)</option>
-            <option value="90d">Next 90 Days (Predictive)</option>
-          </select>
-        </div>
-
-        {/* Update Button */}
-        <div className="flex items-end">
-          <button 
-            onClick={handleUpdateForecast}
-            disabled={loading}
-            className="w-full flex h-9 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition-all cursor-pointer shadow-md disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Update Forecast
-          </button>
+        <div>
+          <h2 className="text-2xl font-bold text-white">Backend-driven demand prediction</h2>
+          <p className="mt-2 max-w-3xl text-sm text-zinc-400">
+            Isi parameter inventori di bawah, kirim ke endpoint <span className="text-zinc-200">/api/predict/demand</span>, lalu lihat hasil prediksi, rekomendasi stok, dan grafik forecast yang dibangun dari response backend.
+          </p>
         </div>
       </div>
 
-      {/* Toast message */}
-      {showToast && (
-        <div className="rounded-xl bg-teal-500/10 border border-teal-500/20 p-4 text-xs text-teal-400 font-semibold flex items-center gap-2 animate-fade-in shadow-md">
-          <CheckCircle2 size={16} />
-          <span>Forecast models successfully re-trained with latest database transactions!</span>
-        </div>
-      )}
+      <form onSubmit={handleSubmit} className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
+        <section className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-white">Input Prediksi</h3>
+              <p className="text-xs text-zinc-500">Field ini mengikuti payload backend yang dipakai model XGBoost.</p>
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              {loading ? 'Memprediksi...' : 'Run Forecast'}
+            </button>
+          </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Avg Demand Prediction */}
-        <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Avg. Demand Prediction</span>
-            <div className="rounded-lg bg-indigo-500/10 p-2 text-indigo-400">
-              <TrendingUp size={16} />
+          {errorMessage && (
+            <div className="mb-5 flex items-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-xs font-semibold text-rose-300">
+              <AlertTriangle size={14} />
+              {errorMessage}
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Category
+              <select
+                value={form.Category}
+                onChange={e => handleChange('Category', e.target.value)}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              >
+                <option value="Pantry">Pantry</option>
+                <option value="Fresh Produce">Fresh Produce</option>
+                <option value="Meat">Meat</option>
+                <option value="Seafood">Seafood</option>
+                <option value="Beverages">Beverages</option>
+                <option value="Frozen">Frozen</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Warehouse ID
+              <select
+                value={form.Warehouse_ID}
+                onChange={e => handleChange('Warehouse_ID', e.target.value)}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              >
+                <option value="WHJKT">WHJKT - Jakarta</option>
+                <option value="WHBDG">WHBDG - Bandung</option>
+                <option value="WHDPS">WHDPS - Denpasar</option>
+                <option value="WHSBY">WHSBY - Surabaya</option>
+                <option value="WHMDN">WHMDN - Medan</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              ABC Class
+              <select
+                value={form.ABC_Class}
+                onChange={e => handleChange('ABC_Class', e.target.value)}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              >
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Quantity On Hand
+              <input
+                type="number"
+                min={0}
+                value={form.Quantity_On_Hand}
+                onChange={e => handleChange('Quantity_On_Hand', Number(e.target.value))}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Safety Stock
+              <input
+                type="number"
+                min={0}
+                value={form.Safety_Stock}
+                onChange={e => handleChange('Safety_Stock', Number(e.target.value))}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Reorder Point
+              <input
+                type="number"
+                min={0}
+                value={form.Reorder_Point}
+                onChange={e => handleChange('Reorder_Point', Number(e.target.value))}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Lead Time Days
+              <input
+                type="number"
+                min={1}
+                value={form.Lead_Time_Days}
+                onChange={e => handleChange('Lead_Time_Days', Number(e.target.value))}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Supplier On-Time %
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={0.1}
+                value={form.Supplier_OnTime_Pct}
+                onChange={e => handleChange('Supplier_OnTime_Pct', Number(e.target.value))}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Total Inventory Value (USD)
+              <input
+                type="number"
+                min={0}
+                step={0.01}
+                value={form.Total_Inventory_Value_USD}
+                onChange={e => handleChange('Total_Inventory_Value_USD', Number(e.target.value))}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              />
+            </label>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-zinc-900 pt-5">
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+              Forecast Window
+              <select
+                value={forecastWindow}
+                onChange={e => setForecastWindow(Number(e.target.value))}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-cyan-500"
+              >
+                {forecastWindowOptions.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-xs text-zinc-400">
+              <div className="font-semibold text-zinc-200">Endpoint</div>
+              <div>/api/predict/demand</div>
             </div>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <h3 className="text-2xl font-bold text-white">4,820 <span className="text-xs text-zinc-500 font-normal">units/day</span></h3>
-          </div>
-          <p className="text-[10px] text-emerald-500 font-bold mt-1">↗ +12.4% vs last mo.</p>
-        </div>
+        </section>
 
-        {/* Forecast Accuracy */}
-        <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Forecast Accuracy</span>
-            <div className="rounded-lg bg-amber-500/10 p-2 text-amber-400">
-              <Target size={16} />
+        <section className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-white">Hasil Prediksi</h3>
+              <p className="text-xs text-zinc-500">Ringkasan output model dan strategi stok.</p>
+            </div>
+            <div className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-400">
+              LIVE FROM BACKEND
             </div>
           </div>
-          <div className="mt-3">
-            <h3 className="text-2xl font-bold text-white">94.2%</h3>
-            <p className="text-[10px] text-zinc-500 mt-1">Last 7 days benchmark</p>
-          </div>
-        </div>
 
-        {/* Peak Demand Day */}
-        <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">Peak Demand Day</span>
-            <div className="rounded-lg bg-blue-500/10 p-2 text-blue-400">
-              <Calendar size={16} />
+          {summaryCards ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-4">
+                <div className="flex items-center justify-between text-xs text-zinc-500">
+                  <span>Predicted Avg. Daily Sales</span>
+                  <TrendingUp size={14} className="text-indigo-400" />
+                </div>
+                <div className="mt-3 text-2xl font-bold text-white">
+                  {summaryCards.predictedSales.toFixed(1)} <span className="text-xs font-normal text-zinc-500">units/day</span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-4">
+                <div className="flex items-center justify-between text-xs text-zinc-500">
+                  <span>Error Margin</span>
+                  <Target size={14} className="text-amber-400" />
+                </div>
+                <div className="mt-3 text-2xl font-bold text-white">
+                  {summaryCards.errorMargin.toFixed(1)} <span className="text-xs font-normal text-zinc-500">units</span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-4">
+                <div className="flex items-center justify-between text-xs text-zinc-500">
+                  <span>Minimum Stock Level</span>
+                  <Package size={14} className="text-cyan-400" />
+                </div>
+                <div className="mt-3 text-2xl font-bold text-white">
+                  {summaryCards.minimumStock.toFixed(0)}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-4">
+                <div className="flex items-center justify-between text-xs text-zinc-500">
+                  <span>Urgency</span>
+                  <Zap size={14} className="text-emerald-400" />
+                </div>
+                <div className="mt-3 text-2xl font-bold text-white">{summaryCards.urgency}</div>
+              </div>
             </div>
-          </div>
-          <div className="mt-3">
-            <h3 className="text-2xl font-bold text-white">Oct 14</h3>
-            <p className="text-[10px] text-zinc-500 mt-1">Projected volume: 6.2k</p>
-          </div>
-        </div>
-
-        {/* AI Confidence Score */}
-        <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500">AI Confidence Score</span>
-            <div className="rounded-lg bg-emerald-500/10 p-2 text-emerald-400">
-              <Zap size={16} />
+          ) : (
+            <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-5 text-sm text-zinc-400">
+              Menunggu hasil prediksi.
             </div>
+          )}
+
+          {response && (
+            <div className="mt-5 rounded-2xl border border-zinc-850 bg-zinc-900 p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">Recommendation</div>
+                  <div className="mt-1 text-lg font-bold text-white">{response.stock_strategy.recommendation.action}</div>
+                </div>
+                <div className="rounded-xl border border-zinc-700 px-3 py-2 text-xs font-bold text-zinc-300">
+                  Order Qty: {response.stock_strategy.recommendation.order_quantity}
+                </div>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+                {response.stock_strategy.recommendation.reason}
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-zinc-950 p-3 text-xs text-zinc-400">
+                  Current Stock
+                  <div className="mt-1 text-base font-bold text-white">{response.stock_strategy.current_situation.current_stock}</div>
+                </div>
+                <div className="rounded-xl bg-zinc-950 p-3 text-xs text-zinc-400">
+                  Reorder Point
+                  <div className="mt-1 text-base font-bold text-white">{response.stock_strategy.recommendation.reorder_point.toFixed(0)}</div>
+                </div>
+                <div className="rounded-xl bg-zinc-950 p-3 text-xs text-zinc-400">
+                  Days of Inventory
+                  <div className="mt-1 text-base font-bold text-white">{String(response.stock_strategy.current_situation.days_of_inventory)}</div>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      </form>
+
+      <section className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h3 className="text-base font-bold text-white">Forecast Chart</h3>
+            <p className="text-xs text-zinc-500">Grafik hasil forecast harian yang dibangun dari response prediksi backend.</p>
           </div>
-          <div className="mt-3">
-            <h3 className="text-2xl font-bold text-emerald-400">High</h3>
-            <p className="text-[10px] text-zinc-500 mt-1">Robust data coverage</p>
+          <div className="flex items-center gap-2 text-xs text-zinc-500">
+            <CheckCircle2 size={14} className="text-emerald-400" />
+            Derived from model output
           </div>
         </div>
-      </div>
 
-      {/* Main forecast graph */}
-      <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
-        <div className="mb-6">
-          <h3 className="text-base font-bold text-white">Prediksi Demand 30 Hari ke Depan</h3>
-          <p className="text-xs text-zinc-500">Multivariate regression analysis across 4 key regional hubs.</p>
-        </div>
-
-        <div className="h-96 w-full">
+        <div className="h-105 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+            <LineChart data={chartData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
               <XAxis dataKey="name" stroke="#9ca3af" fontSize={11} tickLine={false} />
               <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} />
-              <Tooltip 
+              <Tooltip
                 contentStyle={{ backgroundColor: '#09090b', borderColor: '#27272a', color: '#f4f4f5', borderRadius: 8 }}
                 labelClassName="font-bold text-xs"
               />
               <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '11px' }} />
-              <Line name="Actual Sales" type="monotone" dataKey="Actual" stroke="#10b981" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-              <Line name="Forecasted Demand" type="monotone" dataKey="Forecast" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4 }} />
-              <Line name="Confidence Lower" type="monotone" dataKey="Lower" stroke="#6b7280" strokeDasharray="3 3" strokeWidth={1} dot={false} />
-              <Line name="Confidence Upper" type="monotone" dataKey="Upper" stroke="#6b7280" strokeDasharray="3 3" strokeWidth={1} dot={false} />
+              <ReferenceLine
+                y={form.Quantity_On_Hand}
+                stroke="#f59e0b"
+                strokeDasharray="6 4"
+                label={{ value: 'Current Stock', position: 'insideTopRight', fill: '#f59e0b', fontSize: 11 }}
+              />
+              <Line name="Forecast" type="monotone" dataKey="Forecast" stroke="#3b82f6" strokeWidth={3} dot={{ r: 3 }} />
+              <Line name="Lower Band" type="monotone" dataKey="Lower" stroke="#64748b" strokeDasharray="4 4" strokeWidth={2} dot={false} />
+              <Line name="Upper Band" type="monotone" dataKey="Upper" stroke="#64748b" strokeDasharray="4 4" strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
-      </div>
+      </section>
 
-      {/* Bottom Table: Regional Forecast Granularity */}
-      <div className="rounded-2xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="text-base font-bold text-white">Regional Forecast Granularity</h3>
-            <p className="text-xs text-zinc-500">Detailed item-level prediction analysis and trend indicators.</p>
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-white">How it works</h3>
+              <p className="text-xs text-zinc-500">Frontend mengirim payload ke backend, lalu menampilkan output satu sumber kebenaran.</p>
+            </div>
+            <Calendar size={16} className="text-cyan-400" />
           </div>
-          <button className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-300 hover:bg-zinc-900 transition-all cursor-pointer">
-            <Download size={14} /> Export CSV
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-zinc-850 text-xs text-zinc-400 font-bold uppercase">
-                <th className="py-3 px-4">Region</th>
-                <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4">Predicted Qty</th>
-                <th className="py-3 px-4">Confidence</th>
-                <th className="py-3 px-4 text-right">Trend</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-900 text-xs text-zinc-300">
-              {/* Row 1 */}
-              <tr className="hover:bg-zinc-900/30 transition-colors">
-                <td className="py-3.5 px-4 font-bold text-white">Jakarta (DKI)</td>
-                <td className="py-3.5 px-4">
-                  <span className="rounded bg-indigo-500/10 px-2 py-0.5 text-[9px] font-bold text-indigo-400 border border-indigo-500/20">
-                    ELECTRONICS
-                  </span>
-                </td>
-                <td className="py-3.5 px-4 font-bold text-zinc-200">124,500</td>
-                <td className="py-3.5 px-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 w-16 rounded-full bg-zinc-900 overflow-hidden border border-zinc-850">
-                      <div className="h-full bg-blue-600" style={{ width: '92%' }}></div>
-                    </div>
-                    <span className="font-bold text-zinc-400">92%</span>
-                  </div>
-                </td>
-                <td className="py-3.5 px-4 text-right font-bold text-emerald-500">8.4% ↗</td>
-              </tr>
-
-              {/* Row 2 */}
-              <tr className="hover:bg-zinc-900/30 transition-colors">
-                <td className="py-3.5 px-4 font-bold text-white">Bandung (Jabar)</td>
-                <td className="py-3.5 px-4">
-                  <span className="rounded bg-teal-500/10 px-2 py-0.5 text-[9px] font-bold text-teal-400 border border-teal-500/20">
-                    APPAREL
-                  </span>
-                </td>
-                <td className="py-3.5 px-4 font-bold text-zinc-200">86,210</td>
-                <td className="py-3.5 px-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 w-16 rounded-full bg-zinc-900 overflow-hidden border border-zinc-850">
-                      <div className="h-full bg-blue-650" style={{ width: '78%' }}></div>
-                    </div>
-                    <span className="font-bold text-zinc-400">78%</span>
-                  </div>
-                </td>
-                <td className="py-3.5 px-4 text-right font-bold text-rose-500">2.1% ↘</td>
-              </tr>
-
-              {/* Row 3 */}
-              <tr className="hover:bg-zinc-900/30 transition-colors">
-                <td className="py-3.5 px-4 font-bold text-white">Surabaya (Jatim)</td>
-                <td className="py-3.5 px-4">
-                  <span className="rounded bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold text-amber-400 border border-amber-500/20">
-                    FMCG
-                  </span>
-                </td>
-                <td className="py-3.5 px-4 font-bold text-zinc-200">242,000</td>
-                <td className="py-3.5 px-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 w-16 rounded-full bg-zinc-900 overflow-hidden border border-zinc-850">
-                      <div className="h-full bg-blue-600" style={{ width: '88%' }}></div>
-                    </div>
-                    <span className="font-bold text-zinc-400">88%</span>
-                  </div>
-                </td>
-                <td className="py-3.5 px-4 text-right font-bold text-emerald-500">15.2% ↗</td>
-              </tr>
-
-              {/* Row 4 */}
-              <tr className="hover:bg-zinc-900/30 transition-colors">
-                <td className="py-3.5 px-4 font-bold text-white">Medan (Sumut)</td>
-                <td className="py-3.5 px-4">
-                  <span className="rounded bg-purple-500/10 px-2 py-0.5 text-[9px] font-bold text-purple-400 border border-purple-500/20">
-                    AUTOMOTIVE
-                  </span>
-                </td>
-                <td className="py-3.5 px-4 font-bold text-zinc-200">42,900</td>
-                <td className="py-3.5 px-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 w-16 rounded-full bg-zinc-900 overflow-hidden border border-zinc-850">
-                      <div className="h-full bg-blue-650" style={{ width: '64%' }}></div>
-                    </div>
-                    <span className="font-bold text-zinc-400">64%</span>
-                  </div>
-                </td>
-                <td className="py-3.5 px-4 text-right font-bold text-zinc-500">0.5% —</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Footer pagination */}
-        <div className="mt-4 flex items-center justify-between border-t border-zinc-900 pt-4 text-xs text-zinc-500">
-          <span>Showing 4 of 24 filtered regions</span>
-          <div className="flex items-center gap-1">
-            <button className="rounded bg-zinc-900 px-2.5 py-1 font-semibold text-white border border-zinc-850 hover:bg-zinc-800 cursor-pointer">&lt;</button>
-            <button className="rounded bg-blue-600 px-2.5 py-1 font-semibold text-white cursor-pointer">1</button>
-            <button className="rounded bg-zinc-900 px-2.5 py-1 font-semibold text-zinc-400 hover:bg-zinc-800 cursor-pointer">2</button>
-            <button className="rounded bg-zinc-900 px-2.5 py-1 font-semibold text-zinc-400 hover:bg-zinc-800 cursor-pointer">3</button>
-            <button className="rounded bg-zinc-900 px-2.5 py-1 font-semibold text-white border border-zinc-850 hover:bg-zinc-800 cursor-pointer">&gt;</button>
+          <div className="space-y-3 text-sm text-zinc-400">
+            <p>1. Form input mengikuti schema `PredictionRequest` di backend.</p>
+            <p>2. Endpoint `/api/predict/demand` mengembalikan prediksi harian dan strategi stok.</p>
+            <p>3. Frontend membangun grafik forecast dari output tersebut, jadi chart tidak lagi hardcoded.</p>
           </div>
         </div>
-      </div>
+
+        <div className="rounded-3xl border border-zinc-850 bg-zinc-950 p-6 shadow-lg">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-white">Download & Export</h3>
+              <p className="text-xs text-zinc-500">Tempat lanjut untuk export chart atau response JSON.</p>
+            </div>
+            <Download size={16} className="text-emerald-400" />
+          </div>
+          <div className="rounded-2xl border border-zinc-850 bg-zinc-900 p-4 text-sm text-zinc-400">
+            Export CSV / JSON bisa ditambahkan dari response <span className="text-zinc-200">prediction</span> dan <span className="text-zinc-200">stock_strategy</span> yang sudah tersedia.
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

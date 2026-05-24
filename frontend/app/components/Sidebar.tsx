@@ -7,6 +7,7 @@ import {
   LayoutDashboard, 
   TrendingUp, 
   Layers, 
+  Grid2x2,
   Bell, 
   Table, 
   Package, 
@@ -41,6 +42,7 @@ export default function Sidebar({ children }: { children: React.ReactNode }) {
     { name: 'Dashboard', path: '/', icon: LayoutDashboard },
     { name: 'Demand Forecast', path: '/demand-forecast', icon: TrendingUp },
     { name: 'Market Basket', path: '/market-basket', icon: Layers },
+    { name: 'Warehouse Segmentation', path: '/warehouse-segmentation', icon: Grid2x2 },
     { 
       name: 'Action Center', 
       path: '/action-center', 
@@ -67,11 +69,11 @@ export default function Sidebar({ children }: { children: React.ReactNode }) {
       `}>
         {/* Brand Logo */}
         <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 shadow-lg shadow-indigo-500/20">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-tr from-blue-600 to-indigo-500 shadow-lg shadow-indigo-500/20">
             <Package className="text-white" size={22} />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">Logify</h1>
+            <h1 className="text-lg font-bold tracking-tight bg-linear-to-r from-white to-zinc-400 bg-clip-text text-transparent">Logify</h1>
             <p className="text-xs text-zinc-500 font-medium">Global Logistics AI</p>
           </div>
         </div>
@@ -89,7 +91,7 @@ export default function Sidebar({ children }: { children: React.ReactNode }) {
                 className={`
                   flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200 group
                   ${isActive 
-                    ? 'bg-gradient-to-r from-indigo-950 to-zinc-900 text-indigo-400 border-l-2 border-indigo-500 shadow-inner' 
+                    ? 'bg-linear-to-r from-indigo-950 to-zinc-900 text-indigo-400 border-l-2 border-indigo-500 shadow-inner'
                     : 'text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-200'
                   }
                 `}

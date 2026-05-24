@@ -67,16 +67,16 @@ async def get_insights() -> Dict[str, Any]:
         # Combine with mock demand & segmentation untuk full analysis
         analysis_data = {
             'demand_predictions': [
-                {'region': 'Central', 'category': 'Technology', 'predicted_qty': 150},
-                {'region': 'East', 'category': 'Office Supplies', 'predicted_qty': 200},
-                {'region': 'South', 'category': 'Furniture', 'predicted_qty': 80},
-                {'region': 'West', 'category': 'Technology', 'predicted_qty': 100}
+                {'region': 'Central', 'warehouse_location': 'Jakarta', 'category': 'Technology', 'predicted_qty': 150},
+                {'region': 'East', 'warehouse_location': 'Bandung', 'category': 'Office Supplies', 'predicted_qty': 200},
+                {'region': 'South', 'warehouse_location': 'Medan', 'category': 'Furniture', 'predicted_qty': 80},
+                {'region': 'West', 'warehouse_location': 'Surabaya', 'category': 'Technology', 'predicted_qty': 100}
             ],
             'clusters': [
-                {'region': 'Central', 'cluster': 'High-Value'},
-                {'region': 'East', 'cluster': 'High-Demand'},
-                {'region': 'South', 'cluster': 'Price-Sensitive'},
-                {'region': 'West', 'cluster': 'Low-Engagement'}
+                {'region': 'Central', 'warehouse_location': 'Jakarta', 'cluster': 'High-Value'},
+                {'region': 'East', 'warehouse_location': 'Bandung', 'cluster': 'High-Demand'},
+                {'region': 'South', 'warehouse_location': 'Medan', 'cluster': 'Price-Sensitive'},
+                {'region': 'West', 'warehouse_location': 'Surabaya', 'cluster': 'Low-Engagement'}
             ],
             'apriori_rules': mba_rules,
             'fpgrowth_metrics': rules_result.get('metrics', {})
@@ -146,12 +146,12 @@ async def regenerate_insights() -> Dict[str, Any]:
         # Combine with demand & segmentation
         analysis_data = {
             'demand_predictions': [
-                {'region': 'Central', 'category': 'Technology', 'predicted_qty': 150},
-                {'region': 'East', 'category': 'Office Supplies', 'predicted_qty': 200}
+                {'region': 'Central', 'warehouse_location': 'Jakarta', 'category': 'Technology', 'predicted_qty': 150},
+                {'region': 'East', 'warehouse_location': 'Bandung', 'category': 'Office Supplies', 'predicted_qty': 200}
             ],
             'clusters': [
-                {'region': 'Central', 'cluster': 'High-Value'},
-                {'region': 'East', 'cluster': 'High-Demand'}
+                {'region': 'Central', 'warehouse_location': 'Jakarta', 'cluster': 'High-Value'},
+                {'region': 'East', 'warehouse_location': 'Bandung', 'cluster': 'High-Demand'}
             ],
             'apriori_rules': mba_rules,
             'fpgrowth_metrics': rules_result.get('metrics', {})

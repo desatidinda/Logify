@@ -56,7 +56,7 @@ export default function InventoryTable() {
     sku_id: '',
     name: '',
     category: 'Electronics',
-    location: 'WH-JKT-01',
+    location: 'WHJKT',
     stock: 0,
     reorder_pt: 10,
     forecast_30d: 0,
@@ -192,7 +192,7 @@ export default function InventoryTable() {
       sku_id: '',
       name: '',
       category: 'Electronics',
-      location: 'WH-JKT-01',
+      location: 'WHJKT',
       stock: 100,
       reorder_pt: 20,
       forecast_30d: 5.0,
@@ -654,10 +654,11 @@ export default function InventoryTable() {
                     onChange={(e) => setFormData({...formData, location: e.target.value})}
                     className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-200 focus:outline-none"
                   >
-                    <option value="WH-JKT-01">Jakarta Hub</option>
-                    <option value="WH-BDG-03">Bandung Hub</option>
-                    <option value="WH-SUB-02">Surabaya Hub</option>
-                    <option value="WH-MDN-04">Medan Hub</option>
+                    <option value="WHJKT">Jakarta Hub</option>
+                    <option value="WHBDG">Bandung Hub</option>
+                    <option value="WHDPS">Denpasar Hub</option>
+                    <option value="WHSBY">Surabaya Hub</option>
+                    <option value="WHMDN">Medan Hub</option>
                   </select>
                 </div>
               </div>

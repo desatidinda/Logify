@@ -7,6 +7,7 @@ from schemas.common_schema import Region
 
 class DistributionRecommendation(BaseModel):
     region: Region
+    warehouse_location: str | None = None
     product_category: str
     recommended_quantity: int
     priority: Literal["high", "medium", "low"]
@@ -17,6 +18,7 @@ class UrgentAlert(BaseModel):
     alert_type: Literal["stockout", "overstock", "expiring_soon"]
     sku_id: str
     region: Region
+    warehouse_location: str | None = None
     description: str
     action_required: str
 
