@@ -1,10 +1,10 @@
-import { 
-  DimWarehouse, 
-  DimSku, 
-  DimSupplier, 
-  MlDemandPrediction, 
-  FactPlanningMetric, 
-  FactInventorySnapshot, 
+import {
+  DimWarehouse,
+  DimSku,
+  DimSupplier,
+  MlDemandPrediction,
+  FactPlanningMetric,
+  FactInventorySnapshot,
   AiGeminiInsight,
   MarketBasketRule
 } from '../types';
@@ -48,7 +48,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
     warehouse_id: 'WHJKT',
     supplier_id: 'SUP-ELEC',
     record_date: '2026-05-24',
-    quantity_on_hand: 42, 
+    quantity_on_hand: 42,
     quantity_reserved: 2,
     quantity_committed: 8,
     damaged_qty: 0,
@@ -66,7 +66,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
     warehouse_id: 'WHBDG',
     supplier_id: 'SUP-TEX',
     record_date: '2026-05-24',
-    quantity_on_hand: 890, 
+    quantity_on_hand: 890,
     quantity_reserved: 20,
     quantity_committed: 50,
     damaged_qty: 2,
@@ -84,7 +84,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
     warehouse_id: 'WHSBY',
     supplier_id: 'SUP-AGRO',
     record_date: '2026-05-24',
-    quantity_on_hand: 450, 
+    quantity_on_hand: 450,
     quantity_reserved: 10,
     quantity_committed: 30,
     damaged_qty: 0,
@@ -102,7 +102,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
     warehouse_id: 'WHMDN',
     supplier_id: 'SUP-FURN',
     record_date: '2026-05-24',
-    quantity_on_hand: 120, 
+    quantity_on_hand: 120,
     quantity_reserved: 5,
     quantity_committed: 15,
     damaged_qty: 1,
@@ -120,7 +120,7 @@ export const MOCK_INVENTORY_SNAPSHOTS: FactInventorySnapshot[] = [
     warehouse_id: 'WHJKT',
     supplier_id: 'SUP-ELEC',
     record_date: '2026-05-24',
-    quantity_on_hand: 12, 
+    quantity_on_hand: 12,
     quantity_reserved: 0,
     quantity_committed: 4,
     damaged_qty: 0,
@@ -140,7 +140,7 @@ export const MOCK_DEMAND_PREDICTIONS: MlDemandPrediction[] = [
   { prediction_id: 'PR-002', sku_id: 'JKT-EL-001', warehouse_id: 'WHJKT', predicted_qty: 110, target_date: 'Minggu 2' },
   { prediction_id: 'PR-003', sku_id: 'JKT-EL-001', warehouse_id: 'WHJKT', predicted_qty: 150, target_date: 'Minggu 3' },
   { prediction_id: 'PR-004', sku_id: 'JKT-EL-001', warehouse_id: 'WHJKT', predicted_qty: 135, target_date: 'Minggu 4' },
-  
+
   // Bandung
   { prediction_id: 'PR-011', sku_id: 'BDG-CL-042', warehouse_id: 'WHBDG', predicted_qty: 90, target_date: 'Minggu 1' },
   { prediction_id: 'PR-012', sku_id: 'BDG-CL-042', warehouse_id: 'WHBDG', predicted_qty: 85, target_date: 'Minggu 2' },

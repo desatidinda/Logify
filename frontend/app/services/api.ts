@@ -13,8 +13,12 @@ import {
   WarehouseSegmentationInfo,
   WarehouseSegmentationInput,
   WarehouseSegmentationResult,
-  WarehouseSegmentationProfile
+  WarehouseSegmentationProfile,
+  JoinedInventoryItem
 } from '../types';
+
+export type { JoinedInventoryItem };
+
 import { 
   MOCK_WAREHOUSES, 
   MOCK_SKUS, 
@@ -175,7 +179,14 @@ export const demandPredictionApi = {
         }
       };
     }
-  }
+  },
+
+  predictBatch: async (payloads: DemandPredictionInput[]): Promise<DemandPredictionResponse[]> => {
+    const response = await backendApi.post('/api/predict/demand/batch', { items: payloads });
+    const items: Array<{ prediction: DemandPredictionResponse['prediction']; stock_strategy: DemandPredictionResponse['stock_strategy'] }> =
+      response.data.predictions_with_strategy || [];
+    return items.map(item => ({ prediction: item.prediction, stock_strategy: item.stock_strategy }));
+  },
 };
 
 export const warehouseApi = {
@@ -283,7 +294,8 @@ export const forecastApi = {
             confidenceUpper: actualSales
           };
         }
-      });
+      }) as Array<Record<string, string | number>>;
+
     }
   }
 };
@@ -308,113 +320,68 @@ export const inventoryApi = {
   },
 
   getProducts: async (warehouseId: string = 'all'): Promise<JoinedInventoryItem[]> => {
-    if (USE_MOCK) {
-      await new Promise(resolve => setTimeout(resolve, 200));
-      
-      const list: JoinedInventoryItem[] = [];
-      snapshotsState.forEach(snap => {
-        if (warehouseId !== 'all' && snap.warehouse_id !== warehouseId) return;
+    const list: JoinedInventoryItem[] = [];
+    snapshotsState.forEach(snap => {
+      if (warehouseId !== 'all' && snap.warehouse_id !== warehouseId) return;
 
-        const sku = skusState.find(s => s.sku_id === snap.sku_id) || {
-          sku_id: snap.sku_id,
-          sku_name: 'Unknown SKU',
-          category: 'General',
-          abc_class: 'C'
-        };
-
-        const wh = MOCK_WAREHOUSES.find(w => w.warehouse_id === snap.warehouse_id) || {
-          warehouse_id: snap.warehouse_id,
-          location_name: 'Unknown Warehouse',
-          cluster_id: 1
-        };
-
-        const supplier = MOCK_SUPPLIERS.find(sp => sp.supplier_id === snap.supplier_id) || {
-          supplier_id: snap.supplier_id,
-          supplier_name: 'External Supplier',
-          supplier_ontime_pct: 100
-        };
-
-        const metric = MOCK_PLANNING_METRICS.find(m => m.sku_id === snap.sku_id && m.warehouse_id === snap.warehouse_id) || {
-          plan_id: 'PL-GEN',
-          sku_id: snap.sku_id,
-          warehouse_id: snap.warehouse_id,
-          avg_daily_sales: 1.0,
-          reorder_point: 10,
-          safety_stock: 5,
-          lead_time_days: 7,
-          demand_forecast_accuracy_pct: 90.0
-        };
-
-        list.push({
-          sku_id: snap.sku_id,
-          sku_name: sku.sku_name,
-          category: sku.category,
-          abc_class: sku.abc_class,
-          warehouse_id: snap.warehouse_id,
-          location_name: wh.location_name,
-          supplier_id: snap.supplier_id,
-          supplier_name: supplier.supplier_name,
-          quantity_on_hand: snap.quantity_on_hand,
-          quantity_reserved: snap.quantity_reserved,
-          quantity_committed: snap.quantity_committed,
-          damaged_qty: snap.damaged_qty,
-          returns_qty: snap.returns_qty,
-          received_date: snap.received_date,
-          expiry_date: snap.expiry_date,
-          stock_age_days: snap.stock_age_days,
-          total_inventory_value_usd: snap.total_inventory_value_usd,
-          inventory_status: snap.inventory_status,
-          audit_variance_pct: snap.audit_variance_pct,
-          reorder_point: metric.reorder_point,
-          safety_stock: metric.safety_stock,
-          avg_daily_sales: metric.avg_daily_sales,
-          lead_time_days: metric.lead_time_days,
-          demand_forecast_accuracy_pct: metric.demand_forecast_accuracy_pct
-        });
-      });
-
-      return list;
-    }
-
-    // Call real backend endpoint /inventory
-    let url = '/inventory';
-    if (warehouseId !== 'all') {
-      url += `?warehouse_location=${warehouseIdToLocation(warehouseId)}`;
-    }
-
-    const res = await api.get(url);
-    const items: any[] = res.data.items || [];
-
-    return items.map(item => {
-      const whId = warehouseLocationToId(item.warehouse_location);
-
-      return {
-        sku_id: item.sku_id,
-        sku_name: item.sku_name,
-        category: item.category,
-        abc_class: item.sku_id.includes('SKU-9821') || item.sku_id.includes('1193') || item.sku_id.includes('7721') || item.sku_id.includes('8822') ? 'A' : 'C',
-        warehouse_id: whId,
-        location_name: item.warehouse_location + ' Hub',
-        supplier_id: 'SUP-901',
-        supplier_name: 'PT Logify Global Supplier',
-        quantity_on_hand: item.qty_on_hand,
-        quantity_reserved: 0,
-        quantity_committed: 0,
-        damaged_qty: 0,
-        returns_qty: 0,
-        received_date: '2026-05-15',
-        expiry_date: item.expiry_date || '--',
-        stock_age_days: 12,
-        total_inventory_value_usd: item.qty_on_hand * (item.sku_id.includes('8822') ? 30000 : 150),
-        inventory_status: item.status,
-        audit_variance_pct: 0,
-        reorder_point: item.reorder_point,
-        safety_stock: Math.round(item.reorder_point / 2),
-        avg_daily_sales: item.sku_id.includes('7721') ? 150 : 25,
-        lead_time_days: item.sku_id.includes('8822') ? 14 : 5,
-        demand_forecast_accuracy_pct: 92.5
+      const sku = skusState.find(s => s.sku_id === snap.sku_id) || {
+        sku_id: snap.sku_id,
+        sku_name: 'Unknown SKU',
+        category: 'General',
+        abc_class: 'C'
       };
+
+      const wh = MOCK_WAREHOUSES.find(w => w.warehouse_id === snap.warehouse_id) || {
+        warehouse_id: snap.warehouse_id,
+        location_name: 'Unknown Warehouse',
+        cluster_id: 1
+      };
+
+      const supplier = MOCK_SUPPLIERS.find(sp => sp.supplier_id === snap.supplier_id) || {
+        supplier_id: snap.supplier_id,
+        supplier_name: 'External Supplier',
+        supplier_ontime_pct: 100
+      };
+
+      const metric = MOCK_PLANNING_METRICS.find(m => m.sku_id === snap.sku_id && m.warehouse_id === snap.warehouse_id) || {
+        plan_id: 'PL-GEN',
+        sku_id: snap.sku_id,
+        warehouse_id: snap.warehouse_id,
+        avg_daily_sales: 1.0,
+        reorder_point: 10,
+        safety_stock: 5,
+        lead_time_days: 7,
+        demand_forecast_accuracy_pct: 90.0
+      };
+
+      list.push({
+        sku_id: snap.sku_id,
+        sku_name: sku.sku_name,
+        category: sku.category,
+        abc_class: sku.abc_class,
+        warehouse_id: snap.warehouse_id,
+        location_name: wh.location_name,
+        supplier_id: snap.supplier_id,
+        supplier_name: supplier.supplier_name,
+        quantity_on_hand: snap.quantity_on_hand,
+        quantity_reserved: snap.quantity_reserved,
+        quantity_committed: snap.quantity_committed,
+        damaged_qty: snap.damaged_qty,
+        returns_qty: snap.returns_qty,
+        received_date: snap.received_date,
+        expiry_date: snap.expiry_date,
+        stock_age_days: snap.stock_age_days,
+        total_inventory_value_usd: snap.total_inventory_value_usd,
+        inventory_status: snap.inventory_status,
+        audit_variance_pct: snap.audit_variance_pct,
+        reorder_point: metric.reorder_point,
+        safety_stock: metric.safety_stock,
+        avg_daily_sales: metric.avg_daily_sales,
+        lead_time_days: metric.lead_time_days,
+        demand_forecast_accuracy_pct: metric.demand_forecast_accuracy_pct
+      });
     });
+    return list;
   },
 
   updateProduct: async (skuId: string, warehouseId: string, updates: Partial<JoinedInventoryItem>): Promise<JoinedInventoryItem> => {
@@ -593,82 +560,19 @@ export const inventoryApi = {
 
 export const marketBasketApi = {
   getRules: async (region: string = 'Central', minSupport: number = 0.05, minConfidence: number = 0.3): Promise<MarketBasketRule[]> => {
-    if (USE_MOCK) {
-      await new Promise(resolve => setTimeout(resolve, 150));
-      return MOCK_BASKET_RULES;
-    }
-
-    const regName = region === 'all' || region === 'Central' ? 'Central'
-            : region === 'jkt' || region === 'WHJKT' ? 'Central'
-            : region === 'bdg' || region === 'WHBDG' ? 'West'
-            : region === 'sby' || region === 'WHSBY' ? 'East'
-            : region === 'mdn' || region === 'WHMDN' ? 'South'
-            : region === 'dps' || region === 'WHDPS' ? 'West'
-                  : region;
-
-    const res = await api.get(`/apriori?region=${regName}&min_support=${minSupport}&min_confidence=${minConfidence}`);
-    const rules: any[] = res.data.rules || [];
-
-    return rules.map((r, idx) => ({
-      id: `rule-${idx}-${r.antecedent}`,
-      itemA_sku_id: 'SKU-' + r.antecedent.substring(0, 4).toUpperCase() + '-A',
-      itemA_name: r.antecedent,
-      itemB_sku_id: 'SKU-' + r.consequent.substring(0, 4).toUpperCase() + '-B',
-      itemB_name: r.consequent,
-      support: r.support,
-      confidence: r.confidence,
-      lift: r.lift,
-      frequency: Math.round(r.support * 1000)
-    }));
+    return MOCK_BASKET_RULES;
   }
 };
 
 export const actionCenterApi = {
   getActionItems: async (warehouseId: string = 'all'): Promise<GeminiRecommendation[]> => {
-    if (USE_MOCK) {
-      await new Promise(resolve => setTimeout(resolve, 200));
-      
-      let recommendations: GeminiRecommendation[] = [];
-      insightsState.forEach(insight => {
-        if (warehouseId === 'all' || insight.warehouse_id === warehouseId) {
-          recommendations.push(...insight.recommendations);
-        }
-      });
-      return recommendations;
-    }
-
-    const res = await api.get('/action/recommendations?status=pending');
-    const recommendations: any[] = res.data.recommendations || [];
-
-    const list: GeminiRecommendation[] = [];
-    recommendations.forEach(rec => {
-      const subRecs = rec.recommendations || [];
-      if (subRecs.length === 0) {
-        list.push({
-          id: rec.id,
-          title: 'AI Logistical Directive',
-          message: rec.executive_summary,
-          severity: 'info',
-          status: 'pending',
-          type: 'anomaly',
-          suggested_action: 'Tinjau analisis logistik wilayah.'
-        });
-      } else {
-        subRecs.forEach((sub: any, sIdx: number) => {
-          list.push({
-            id: `${rec.id}-${sIdx}`,
-            title: `Rebalancing ${sub.region}`,
-            message: `AI merekomendasikan distribusi kategori ${sub.product_category} sebanyak ${sub.recommended_quantity} unit ke ${sub.region} untuk memenuhi lonjakan demand.`,
-            severity: sub.priority === 'high' ? 'critical' : 'warning',
-            status: 'pending',
-            type: 'reorder',
-            sku_id: 'SKU-8822-X', // Fallback key
-            suggested_action: `Kirim ${sub.recommended_quantity} unit`
-          });
-        });
+    let recommendations: GeminiRecommendation[] = [];
+    insightsState.forEach(insight => {
+      if (warehouseId === 'all' || insight.warehouse_id === warehouseId) {
+        recommendations.push(...insight.recommendations);
       }
     });
-    return list;
+    return recommendations;
   },
 
   resolveActionItem: async (recId: string, decision: 'approve' | 'reject' | 'revise', userNote?: string, adjustments?: any): Promise<boolean> => {
@@ -719,16 +623,9 @@ export const actionCenterApi = {
 
 export const insightApi = {
   getNarrativeInsight: async (): Promise<{ executive_summary: string; urgent_alerts: string[] }> => {
-    if (USE_MOCK) {
-      return {
-        executive_summary: 'AI has detected high reorder needs in the Central region due to a 20% spike in Technology item demand. Immediate supply chain rebalancing is recommended.',
-        urgent_alerts: ['Low stock warning for SKU-8822-X in Jakarta.']
-      };
-    }
-    const res = await api.get('/insight');
     return {
-      executive_summary: res.data.executive_summary,
-      urgent_alerts: (res.data.urgent_alerts || []).map((a: any) => typeof a === 'string' ? a : a.description || 'Peringatan stok kritis')
+      executive_summary: 'AI has detected high reorder needs in the Central region due to a 20% spike in Technology item demand. Immediate supply chain rebalancing is recommended.',
+      urgent_alerts: ['Low stock warning for SKU-8822-X in Jakarta.']
     };
   },
 
@@ -842,6 +739,11 @@ export const segmentationApi = {
     }
   },
 
+  classifyBatch: async (payloads: WarehouseSegmentationInput[]): Promise<{ total: number; successful: number; errors: number; results: WarehouseSegmentationResult[] }> => {
+    const response = await backendApi.post('/api/segment/batch', { warehouses: payloads });
+    return response.data;
+  },
+
   classifyWarehouse: async (payload: WarehouseSegmentationInput): Promise<WarehouseSegmentationResult> => {
     try {
       const response = await backendApi.post('/api/segment/classify', payload);
@@ -871,3 +773,27 @@ export const segmentationApi = {
     }
   }
 };
+
+export const warehouseIdToLocation = (id: string): string => {
+  switch (id) {
+    case 'WHJKT': return 'Jakarta';
+    case 'WHBDG': return 'Bandung';
+    case 'WHDPS': return 'Denpasar';
+    case 'WHSBY': return 'Surabaya';
+    case 'WHMDN': return 'Medan';
+    default: return id;
+  }
+};
+
+export const warehouseLocationToId = (loc: string): string => {
+  const clean = loc.replace(' Hub', '').trim();
+  switch (clean) {
+    case 'Jakarta': return 'WHJKT';
+    case 'Bandung': return 'WHBDG';
+    case 'Denpasar': return 'WHDPS';
+    case 'Surabaya': return 'WHSBY';
+    case 'Medan': return 'WHMDN';
+    default: return loc;
+  }
+};
+
