@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Import our consolidated routes
-from routers import predictions_router, segmentation_router
+from routers import predictions_router, segmentation_router, insight_router
 
 # Logging configuration
 logging.basicConfig(
@@ -62,6 +62,7 @@ app.add_middleware(
 # Include routes (using proven models)
 app.include_router(predictions_router)
 app.include_router(segmentation_router)
+app.include_router(insight_router)
 
 
 @app.get("/")
@@ -84,6 +85,12 @@ async def root() -> Dict[str, Any]:
                 "classify": "POST /api/segment/classify",
                 "batch": "POST /api/segment/batch",
                 "metrics": "GET /api/segment/metrics"
+            },
+            "generative_insights_with_fpgrowth": {
+                "insights": "GET /api/insight",
+                "market_basket": "GET /api/insight/market-basket",
+                "regenerate": "POST /api/insight/regenerate",
+                "status": "GET /api/insight/status"
             }
         },
         "docs": "/api/docs",
